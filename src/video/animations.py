@@ -81,46 +81,56 @@ def build_ken_burns_filter(
     height: int = 1920,
     fps: int = 30,
     config: AnimationConfig | None = None,
+    fit_mode: str = "crop",
 ) -> tuple[str, bool]:
     """Build an FFmpeg -vf filter string and return (filter_str, uses_zoompan)."""
     cfg = config or AnimationConfig()
     effect = resolve_animation(animation)
     total_frames = calculate_frame_count(duration, fps=fps)
 
-    if effect == "static":
-        vf = (
-            f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},setsar=1"
+    if fit_mode == "contain_pad":
+        base_scale_fmt = (
+            "scale={w}:{h}:force_original_aspect_ratio=decrease,"
+            "pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p,setsar=1"
         )
-        return vf, False
+    else:
+        base_scale_fmt = (
+            "scale={w}:{h}:force_original_aspect_ratio=increase,"
+            "crop={w}:{h},format=yuv420p,setsar=1"
+        )
+
+    if effect == "static":
+        return base_scale_fmt.format(w=width, h=height), False
 
     inter_w = width * cfg.intermediate_scale
     inter_h = height * cfg.intermediate_scale
     denom = max(1, total_frames - 1)
-    zoom_delta = round(cfg.max_zoom - 1.0, 4)
+    effective_max_zoom = min(cfg.max_zoom, 1.06) if fit_mode == "contain_pad" else cfg.max_zoom
+    effective_pan_zoom = min(cfg.pan_zoom, 1.05) if fit_mode == "contain_pad" else cfg.pan_zoom
+    zoom_delta = round(effective_max_zoom - 1.0, 4)
 
     if effect == "zoom_in":
         z_expr = f"1+{zoom_delta}*(on/{denom})"
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = "ih/2-(ih/zoom/2)"
     elif effect == "zoom_out":
-        z_expr = f"{cfg.max_zoom}-{zoom_delta}*(on/{denom})"
+        z_expr = f"{effective_max_zoom}-{zoom_delta}*(on/{denom})"
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = "ih/2-(ih/zoom/2)"
     elif effect == "pan_left":
-        z_expr = f"{cfg.pan_zoom}"
+        z_expr = f"{effective_pan_zoom}"
         x_expr = f"(iw-iw/zoom)*(1-on/{denom})"
         y_expr = "ih/2-(ih/zoom/2)"
     else:  # pan_right
-        z_expr = f"{cfg.pan_zoom}"
+        z_expr = f"{effective_pan_zoom}"
         x_expr = f"(iw-iw/zoom)*(on/{denom})"
         y_expr = "ih/2-(ih/zoom/2)"
 
+    inter_scale = base_scale_fmt.format(w=inter_w, h=inter_h)
     vf = (
-        f"scale={inter_w}:{inter_h}:force_original_aspect_ratio=increase,"
-        f"crop={inter_w}:{inter_h},"
+        f"{inter_scale},"
         f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':"
         f"d={total_frames}:s={width}x{height}:fps={fps},"
-        f"setsar=1"
+        f"format=yuv420p,setsar=1"
     )
     return vf, True

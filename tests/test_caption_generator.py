@@ -21,8 +21,13 @@ from src.subtitles.caption_generator import (  # noqa: E402
     format_ass_timestamp,
     generate_captions,
     group_words_into_phrases,
+    merge_numeric_tokens,
 )
-from src.subtitles.caption_style import CaptionStyle, build_ass_header  # noqa: E402
+from src.subtitles.caption_style import (  # noqa: E402
+    CaptionStyle,
+    build_ass_header,
+    resolve_font_name,
+)
 
 
 def _make_manifest(*, needs_review: bool = False, has_mismatch: bool = False) -> dict:
@@ -151,6 +156,65 @@ class TestCaptionGenerator(unittest.TestCase):
             self.assertEqual(res["event_count"], 8)
             content = Path(res["output_path"]).read_text(encoding="utf-8")
             self.assertIn("IMAGINE", content)
+
+    def test_kinetic_preset_font_fallback_pop_and_keywords(self) -> None:
+        self.assertEqual(
+            resolve_font_name(("Montserrat", "Arial Black"), installed_fonts={"arial black", "arial"}),
+            "Arial Black",
+        )
+        self.assertEqual(
+            resolve_font_name(("Montserrat", "Poppins"), installed_fonts={"times new roman"}),
+            "Arial",
+        )
+
+        kinetic = CaptionStyle.kinetic(font_name="Arial Black", font_size=90)
+        self.assertTrue(85 <= kinetic.font_size <= 100)
+        self.assertTrue(2 <= kinetic.min_words_per_phrase <= kinetic.max_words_per_phrase <= 4)
+        self.assertTrue(kinetic.enable_pop_animation)
+        self.assertTrue(kinetic.emphasize_keywords)
+
+        words = [
+            CaptionWord("AT", 0.0, 0.2),
+            CaptionWord("THE", 0.2, 0.4),
+            CaptionWord("EQUATOR,", 0.4, 0.8),
+            CaptionWord("1,670", 0.9, 1.4),
+            CaptionWord("KM/H.", 1.4, 1.9),
+        ]
+        phrases = group_words_into_phrases([words], kinetic)
+        self.assertTrue(all(len(p) <= 3 for p in phrases))
+        events = build_ass_events(phrases, kinetic)
+
+        # Active word gets pop animation; non-active keyword EQUATOR gets keyword_color
+        self.assertIn(r"\t(0,70,\fscx106\fscy106)", events[0])
+        self.assertIn(rf"{{\c{kinetic.keyword_color}}}EQUATOR,{{\c{kinetic.primary_color}}}", events[0])
+        # Number 1,670 gets keyword_color when not active
+        self.assertIn(rf"{{\c{kinetic.keyword_color}}}1,670{{\c{kinetic.primary_color}}}", events[4])
+
+    def test_merge_numeric_tokens_preserves_complete_numbers_and_timestamps(self) -> None:
+        raw = [
+            CaptionWord("AT", 1.0, 1.2),
+            CaptionWord("1,", 1.2, 1.4),
+            CaptionWord("670", 1.4, 1.8),
+            CaptionWord("KM/H,", 1.8, 2.2),
+            CaptionWord("PI", 2.5, 2.7),
+            CaptionWord("3.", 2.7, 2.9),
+            CaptionWord("14", 2.9, 3.2),
+            CaptionWord("AND", 3.2, 3.4),
+            CaptionWord("100,", 3.4, 3.6),
+            CaptionWord("000.", 3.6, 4.0),
+        ]
+        merged = merge_numeric_tokens(raw)
+        self.assertEqual(
+            [w.text for w in merged],
+            ["AT", "1,670", "KM/H,", "PI", "3.14", "AND", "100,000."],
+        )
+        # Original start/end timestamps preserved
+        self.assertEqual(merged[1].global_start, 1.2)
+        self.assertEqual(merged[1].global_end, 1.8)
+        self.assertEqual(merged[4].global_start, 2.7)
+        self.assertEqual(merged[4].global_end, 3.2)
+        self.assertEqual(merged[6].global_start, 3.4)
+        self.assertEqual(merged[6].global_end, 4.0)
 
 
 if __name__ == "__main__":

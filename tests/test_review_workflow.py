@@ -23,6 +23,7 @@ from src.scripts.generator import (  # noqa: E402
 )
 from src.scripts.review import (  # noqa: E402
     ReviewError,
+    edit_script_file,
     review_script_file,
     update_review_status,
 )
@@ -218,6 +219,41 @@ class TestReviewWorkflow(unittest.TestCase):
             reloaded = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(reloaded["review"]["status"], "approved")
             self.assertEqual(reloaded["review"]["notes"], "Human reviewer approved.")
+
+    def test_edit_script_file_revalidates_recalculates_and_resets_approval(self) -> None:
+        facts = assign_fact_ids(_sample_facts())
+        script = assemble_script(_sample_raw_llm_output(), verified_facts=facts)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "editable.json"
+            path.write_text(json.dumps(script, indent=2), encoding="utf-8")
+            review_script_file(path, "approved", notes="Initial approval")
+
+            # Valid edit resets review to pending_review, preserves verified_facts, updates hook & durations
+            edited = edit_script_file(
+                path,
+                title="Updated Moon Short",
+                scene_edits={
+                    1: {
+                        "narration": "What if Earth lost the Moon? Ocean tides would shrink dramatically across the entire globe.",
+                        "image_prompt": "cinematic 3D scientific visualization, receding ocean tides under starlight, 9:16 vertical composition",
+                        "fact_ids": ["F1", "F2"],
+                    }
+                },
+                notes="Corrected scene 1",
+            )
+            self.assertEqual(edited["title"], "Updated Moon Short")
+            self.assertEqual(edited["hook"], "What if Earth lost the Moon?")
+            self.assertEqual(edited["verified_facts"], facts)
+            self.assertEqual(edited["review"]["status"], "pending_review")
+            self.assertEqual(edited["scenes"][0]["fact_ids"], ["F1", "F2"])
+            self.assertEqual(round(sum(s["estimated_duration"] for s in edited["scenes"]), 1), 45.0)
+
+            # Invalid edit (unknown fact_id) raises and leaves file untouched
+            snapshot = path.read_text(encoding="utf-8")
+            with self.assertRaises(ScriptValidationError):
+                edit_script_file(path, scene_edits={2: {"fact_ids": ["F99"]}})
+            self.assertEqual(path.read_text(encoding="utf-8"), snapshot)
 
 
 if __name__ == "__main__":

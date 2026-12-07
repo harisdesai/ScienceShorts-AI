@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from src.audio.audio_config import SUPPORTED_MUSIC_EXTENSIONS, AudioMixConfig
+from src.audio.sound_design import SoundDesignError, render_soundtrack_bed
 from src.video.ffmpeg_client import FFmpegClient, FFmpegError
 
 MAX_DURATION_DRIFT_SECONDS = 0.1
@@ -115,6 +116,7 @@ class AudioMixer:
         output_video_path: Path | str,
         *,
         music_path: Path | str | None = None,
+        sfx_manifest_path: Path | str | None = None,
         config: AudioMixConfig | None = None,
     ) -> AudioMixResult:
         """Mix optional ducked background music, run 2-pass loudnorm, and preserve video stream."""
@@ -155,6 +157,17 @@ class AudioMixer:
             prefix=".staging_audio_",
         ) as tmp:
             staging_dir = Path(tmp)
+
+            if effective_music is None and sfx_manifest_path is not None:
+                try:
+                    effective_music = render_soundtrack_bed(
+                        sfx_manifest_path,
+                        staging_dir / "sfx_bed.wav",
+                        total_duration=video_duration,
+                        sample_rate=cfg.audio_sample_rate,
+                    )
+                except SoundDesignError as exc:
+                    raise AudioMixError(f"Procedural soundtrack synthesis failed: {exc}") from exc
 
             if effective_music is not None:
                 audio_source = staging_dir / "premix.wav"

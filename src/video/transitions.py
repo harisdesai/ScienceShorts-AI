@@ -112,6 +112,7 @@ def build_xfade_filter_complex(
     config: TransitionConfig,
     *,
     subtitles_path: Path | str | None = None,
+    overlays_path: Path | str | None = None,
 ) -> str:
     """Build FFmpeg filter_complex combining visual xfade transitions, optional ASS, and audio concat."""
     n = len(audio_durations)
@@ -133,12 +134,88 @@ def build_xfade_filter_complex(
         )
         prev_label = out_label
 
+    ass_chain: list[str] = []
+    if overlays_path is not None:
+        ass_chain.append(f"ass='{escape_ffmpeg_filter_path(overlays_path)}'")
     if subtitles_path is not None:
-        escaped_ass = escape_ffmpeg_filter_path(subtitles_path)
-        filters.append(f"[{prev_label}]ass='{escaped_ass}',format=yuv420p[vout]")
-    else:
-        filters.append(f"[{prev_label}]format=yuv420p[vout]")
+        ass_chain.append(f"ass='{escape_ffmpeg_filter_path(subtitles_path)}'")
+    ass_chain.append("format=yuv420p[vout]")
+    filters.append(f"[{prev_label}]" + ",".join(ass_chain))
 
     audio_inputs = "".join(f"[{n + i}:a]" for i in range(n))
     filters.append(f"{audio_inputs}concat=n={n}:v=0:a=1[aout]")
+    return ";".join(filters)
+
+
+def build_multishot_xfade_filter_complex(
+    shot_scene_ids: list[Any],
+    scene_audio_durations: list[float],
+    config: TransitionConfig,
+    *,
+    subtitles_path: Path | str | None = None,
+    overlays_path: Path | str | None = None,
+) -> str:
+    """Concatenate shots within each scene (clean cuts) and apply xfade at scene boundaries."""
+    num_shots = len(shot_scene_ids)
+    num_scenes = len(scene_audio_durations)
+    filters: list[str] = []
+
+    for i in range(num_shots):
+        filters.append(f"[{i}:v]settb=AVTB,fps=30[sv{i}]")
+
+    # Group consecutive shot indices by parent scene
+    scene_groups: list[list[int]] = []
+    current_group: list[int] = []
+    current_sid: Any = None
+    for idx, sid in enumerate(shot_scene_ids):
+        if current_sid is None or sid == current_sid:
+            current_group.append(idx)
+            current_sid = sid
+        else:
+            scene_groups.append(current_group)
+            current_group = [idx]
+            current_sid = sid
+    if current_group:
+        scene_groups.append(current_group)
+
+    scene_labels: list[str] = []
+    for s_idx, group in enumerate(scene_groups):
+        if len(group) == 1:
+            scene_labels.append(f"sv{group[0]}")
+        else:
+            inputs = "".join(f"[sv{i}]" for i in group)
+            lbl = f"scenev{s_idx}"
+            filters.append(f"{inputs}concat=n={len(group)}:v=1:a=0[{lbl}]")
+            scene_labels.append(lbl)
+
+    if config.transition == "cut" or len(scene_labels) < 2:
+        if len(scene_labels) == 1:
+            prev_label = scene_labels[0]
+        else:
+            inputs = "".join(f"[{lbl}]" for lbl in scene_labels)
+            filters.append(f"{inputs}concat=n={len(scene_labels)}:v=1:a=0[vout_raw]")
+            prev_label = "vout_raw"
+    else:
+        offsets = compute_xfade_offsets(scene_audio_durations, config)
+        xfade_name = XFADE_TRANSITION_MAP[config.transition]
+        prev_label = scene_labels[0]
+        for idx, offset in enumerate(offsets):
+            next_lbl = scene_labels[idx + 1]
+            out_lbl = "vout_raw" if idx == len(offsets) - 1 else f"vx{idx + 1}"
+            filters.append(
+                f"[{prev_label}][{next_lbl}]xfade=transition={xfade_name}:"
+                f"duration={config.duration:.3f}:offset={offset:.3f}[{out_lbl}]"
+            )
+            prev_label = out_lbl
+
+    ass_chain: list[str] = []
+    if overlays_path is not None:
+        ass_chain.append(f"ass='{escape_ffmpeg_filter_path(overlays_path)}'")
+    if subtitles_path is not None:
+        ass_chain.append(f"ass='{escape_ffmpeg_filter_path(subtitles_path)}'")
+    ass_chain.append("format=yuv420p[vout]")
+    filters.append(f"[{prev_label}]" + ",".join(ass_chain))
+
+    audio_inputs = "".join(f"[{num_shots + i}:a]" for i in range(num_scenes))
+    filters.append(f"{audio_inputs}concat=n={num_scenes}:v=0:a=1[aout]")
     return ";".join(filters)

@@ -17,12 +17,14 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.video import (  # noqa: E402
     FFmpegClient,
     FFmpegNotFoundError,
+    TransitionConfig,
     VideoComposer,
     VideoCompositionError,
+    build_ken_burns_filter,
     build_xfade_filter_complex,
     escape_ffmpeg_filter_path,
-    TransitionConfig,
 )
+from src.video.transitions import build_multishot_xfade_filter_complex  # noqa: E402
 
 
 def _write_manifests(
@@ -292,6 +294,111 @@ class TestVideoComposer(unittest.TestCase):
                 # Missing subtitles file raises VideoCompositionError
                 with self.assertRaises(VideoCompositionError):
                     composer.compose(a_manifest, i_manifest, subtitles_path=root / "missing.ass")
+
+    def test_multishot_contain_pad_transitions_and_attributions(self) -> None:
+        vf_pad, uses_zp = build_ken_burns_filter(
+            "zoom_in",
+            duration=2.5,
+            fit_mode="contain_pad",
+        )
+        self.assertTrue(uses_zp)
+        self.assertIn("force_original_aspect_ratio=decrease", vf_pad)
+        self.assertIn("pad=2160:3840", vf_pad)
+        self.assertIn("1+0.06*", vf_pad)
+
+        fc = build_multishot_xfade_filter_complex(
+            [1, 1, 2, 2],
+            [5.0, 6.0],
+            TransitionConfig("crossfade", 0.25),
+            subtitles_path=Path(r"C:\Users\asus\captions.ass"),
+        )
+        self.assertIn("[sv0][sv1]concat=n=2:v=1:a=0[scenev0]", fc)
+        self.assertIn("[sv2][sv3]concat=n=2:v=1:a=0[scenev1]", fc)
+        self.assertIn("[scenev0][scenev1]xfade=transition=fade:duration=0.250:offset=5.000[vout_raw]", fc)
+        self.assertIn("[4:a][5:a]concat=n=2:v=0:a=1[aout]", fc)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            a_manifest, _ = _write_manifests(root, durations=[5.0, 6.0])
+            shots_dir = root / "shots"
+            shots_dir.mkdir()
+            s1 = shots_dir / "shot_01.jpg"
+            s2 = shots_dir / "shot_02.png"
+            s3 = shots_dir / "shot_03.webp"
+            s1.write_bytes(b"JPG")
+            s2.write_bytes(b"PNG")
+            s3.write_bytes(b"WEBP")
+
+            shot_manifest = root / "shot_manifest.json"
+            shot_manifest.write_text(
+                json.dumps(
+                    {
+                        "script_id": "test_short",
+                        "shots": [
+                            {"shot_id": 1, "scene_id": 1, "duration": 2.5, "camera_movement": "zoom_in", "fit_mode": "contain_pad"},
+                            {"shot_id": 2, "scene_id": 1, "duration": 2.5, "camera_movement": "zoom_out", "fit_mode": "crop"},
+                            {"shot_id": 3, "scene_id": 2, "duration": 6.0, "camera_movement": "static", "fit_mode": "crop"},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            shot_img_manifest = root / "shot_image_manifest.json"
+            shot_img_manifest.write_text(
+                json.dumps(
+                    {
+                        "script_id": "test_short",
+                        "shots": [
+                            {
+                                "shot_id": 1,
+                                "source_type": "remote_image",
+                                "source_url": "https://science.nasa.gov/earth.jpg",
+                                "credit": "NASA",
+                                "license": "NASA Media Usage Guidelines",
+                                "fit_mode": "contain_pad",
+                                "image_path": str(s1),
+                            },
+                            {"shot_id": 2, "source_type": "ai_generated", "fit_mode": "crop", "image_path": str(s2)},
+                            {"shot_id": 3, "source_type": "ai_generated", "fit_mode": "crop", "image_path": str(s3)},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            seen_durations: list[str] = []
+
+            def fake_run(args, capture_output=True, text=True, timeout=None, check=False):  # type: ignore[no-untyped-def]
+                exe = args[0]
+                if exe in ("ffmpeg", "ffprobe") and "-version" in args:
+                    return subprocess.CompletedProcess(args, 0, stdout="ok", stderr="")
+                if exe == "ffmpeg" and "-encoders" in args:
+                    return subprocess.CompletedProcess(args, 0, stdout=" V..... libx264\n", stderr="")
+                if exe == "ffmpeg":
+                    if "-t" in args:
+                        seen_durations.append(args[args.index("-t") + 1])
+                    out_file = Path(args[-1])
+                    out_file.parent.mkdir(parents=True, exist_ok=True)
+                    out_file.write_bytes(b"MULTI_MP4")
+                    return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+                if exe == "ffprobe":
+                    probe = {
+                        "format": {"duration": "11.000"},
+                        "streams": [
+                            {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920, "r_frame_rate": "30/1", "pix_fmt": "yuv420p"},
+                            {"codec_type": "audio", "codec_name": "aac"},
+                        ],
+                    }
+                    return subprocess.CompletedProcess(args, 0, stdout=json.dumps(probe), stderr="")
+                raise AssertionError(f"Unexpected command: {args}")
+
+            with patch("subprocess.run", side_effect=fake_run):
+                composer = VideoComposer(output_root=root / "videos")
+                res = composer.compose_multishot(a_manifest, shot_manifest, shot_img_manifest)
+
+            self.assertEqual(seen_durations, ["2.500", "2.750", "6.000"])
+            self.assertEqual(len(res.attributions), 1)
+            self.assertEqual(res.attributions[0]["credit"], "NASA")
 
 
 if __name__ == "__main__":

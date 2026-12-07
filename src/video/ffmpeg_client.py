@@ -11,6 +11,7 @@ from typing import Any
 from src.video.animations import AnimationConfig, build_ken_burns_filter
 from src.video.transitions import (
     TransitionConfig,
+    build_multishot_xfade_filter_complex,
     build_xfade_filter_complex,
     escape_ffmpeg_filter_path,
 )
@@ -166,6 +167,8 @@ class FFmpegClient:
                 video_encoder,
                 "-pix_fmt",
                 "yuv420p",
+                "-color_range",
+                "tv",
                 "-c:a",
                 "aac",
                 "-ar",
@@ -195,8 +198,9 @@ class FFmpegClient:
         video_encoder: str = "libx264",
         animation: str = "static",
         animation_config: AnimationConfig | None = None,
+        fit_mode: str = "crop",
     ) -> None:
-        """Render one video-only scene segment with Ken Burns animation."""
+        """Render one video-only scene/shot segment with Ken Burns animation."""
         vf, uses_zoompan = build_ken_burns_filter(
             animation,
             duration=duration,
@@ -204,6 +208,7 @@ class FFmpegClient:
             height=height,
             fps=fps,
             config=animation_config,
+            fit_mode=fit_mode,
         )
         args = [
             self.ffmpeg_bin,
@@ -226,6 +231,8 @@ class FFmpegClient:
                 video_encoder,
                 "-pix_fmt",
                 "yuv420p",
+                "-color_range",
+                "tv",
                 "-an",
                 "-t",
                 f"{duration:.3f}",
@@ -277,6 +284,8 @@ class FFmpegClient:
                 video_encoder,
                 "-pix_fmt",
                 "yuv420p",
+                "-color_range",
+                "tv",
                 "-c:a",
                 "aac",
                 "-ar",
@@ -340,6 +349,64 @@ class FFmpegClient:
             args.extend(["-c", "copy"])
 
         args.extend(["-movflags", "+faststart", str(output_path)])
+        self._run(args)
+
+    def compose_multishot_with_transitions(
+        self,
+        shot_segments: list[Path],
+        audio_paths: list[Path],
+        output_path: Path | str,
+        *,
+        shot_scene_ids: list[Any],
+        scene_audio_durations: list[float],
+        transition_config: TransitionConfig,
+        fps: int = 30,
+        video_encoder: str = "libx264",
+        subtitles_path: Path | str | None = None,
+        overlays_path: Path | str | None = None,
+    ) -> None:
+        """Concatenate intra-scene shots cleanly, apply xfade at scene boundaries, and keep audio continuous."""
+        filter_complex = build_multishot_xfade_filter_complex(
+            shot_scene_ids,
+            scene_audio_durations,
+            transition_config,
+            subtitles_path=subtitles_path,
+            overlays_path=overlays_path,
+        )
+        args = [self.ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y"]
+        for seg in shot_segments:
+            args.extend(["-i", str(seg)])
+        for audio in audio_paths:
+            args.extend(["-i", str(audio)])
+        args.extend(
+            [
+                "-filter_complex",
+                filter_complex,
+                "-map",
+                "[vout]",
+                "-map",
+                "[aout]",
+                "-r",
+                str(fps),
+                "-c:v",
+                video_encoder,
+                "-pix_fmt",
+                "yuv420p",
+                "-color_range",
+                "tv",
+                "-c:a",
+                "aac",
+                "-ar",
+                "44100",
+                "-ac",
+                "2",
+                "-b:a",
+                "192k",
+                "-movflags",
+                "+faststart",
+                str(output_path),
+            ]
+        )
         self._run(args)
 
     def probe_video(self, video_path: Path | str) -> dict[str, Any]:

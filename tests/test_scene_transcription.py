@@ -202,6 +202,69 @@ class TestSceneTranscription(unittest.TestCase):
             self.assertTrue(failing_t.released)
             self.assertEqual(good_manifest.read_text(encoding="utf-8"), '{"previous": "good"}')
 
+    def test_normalizes_number_words_digits_and_uk_us_spellings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            manifest_path, script_path = _setup_fixture(root)
+            script_path.write_text(
+                json.dumps(
+                    {
+                        "scenes": [
+                            {
+                                "scene_id": 1,
+                                "narration": "Sunlight takes 8 minutes and 20 seconds traveling 1,670 kilometers.",
+                            },
+                            {
+                                "scene_id": 2,
+                                "narration": "Earth keeps moving in space.",
+                            },
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            mock_t = _MockTranscriber(
+                [
+                    TranscriptionResult(
+                        text="Sunlight takes eight minutes and twenty seconds travelling 1670 kilometres.",
+                        words=(
+                            WordTimestamp("Sunlight", 0.1, 0.5, 0.99),
+                            WordTimestamp("eight", 0.6, 0.9, 0.97),
+                        ),
+                        language="en",
+                    ),
+                    TranscriptionResult(
+                        text="Earth keeps spinning in space.",  # Genuine mismatch: spinning vs moving
+                        words=(
+                            WordTimestamp("Earth", 0.1, 0.4, 0.99),
+                            WordTimestamp("spinning", 0.5, 0.9, 0.96),
+                        ),
+                        language="en",
+                    ),
+                ]
+            )
+
+            result = transcribe_scenes(
+                manifest_path,
+                script_path=script_path,
+                transcriber=mock_t,  # type: ignore[arg-type]
+                output_root=root / "subtitles",
+            )
+
+            s1, s2 = result["scenes"]
+            self.assertFalse(s1["has_mismatch"])
+            self.assertEqual(s1["word_match_ratio"], 1.0)
+            # Original text and word timestamps must be preserved verbatim
+            self.assertIn("eight", s1["transcribed_text"])
+            self.assertIn("travelling", s1["transcribed_text"])
+            self.assertEqual(s1["words"][1]["word"], "eight")
+            self.assertEqual(s1["words"][1]["global_start"], 0.6)
+
+            # Genuine mismatch in scene 2 is still flagged
+            self.assertTrue(s2["has_mismatch"])
+            self.assertEqual(result["mismatched_scenes"], [2])
+
 
 if __name__ == "__main__":
     unittest.main()

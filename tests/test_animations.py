@@ -81,7 +81,7 @@ class TestAnimations(unittest.TestCase):
         self.assertFalse(uses_zoompan_static)
         self.assertEqual(
             vf_static,
-            "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1",
+            "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,format=yuv420p,setsar=1",
         )
 
 

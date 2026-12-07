@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import tempfile
 from dataclasses import dataclass
@@ -92,6 +93,39 @@ def _load_and_validate_manifest(
     return data
 
 
+def _is_numeric_merge_pair(prev_text: str, curr_text: str) -> bool:
+    """Detect split numeric fragments such as ('1,', '670'), ('3.', '14'), or ('100,', '000')."""
+    p = prev_text.strip()
+    c = curr_text.strip()
+    if not p or not c:
+        return False
+    # Case 1: '1,' + '670' or '3.' + '14' or '100,' + '000'
+    if re.fullmatch(r"[\d,]*\d[,.]", p) and re.match(r"^\d+([.,?!:;]*)$", c):
+        return True
+    # Case 2: '1' + ',670' or '3' + '.14'
+    if re.fullmatch(r"[\d,]*\d", p) and re.match(r"^[,.]\d+([.,?!:;]*)$", c):
+        return True
+    return False
+
+
+def merge_numeric_tokens(words: list[CaptionWord]) -> list[CaptionWord]:
+    """Merge fragmented numeric tokens while preserving original word start/end timestamps."""
+    if len(words) < 2:
+        return list(words)
+    merged: list[CaptionWord] = [words[0]]
+    for curr in words[1:]:
+        prev = merged[-1]
+        if _is_numeric_merge_pair(prev.text, curr.text):
+            merged[-1] = CaptionWord(
+                text=f"{prev.text}{curr.text}",
+                global_start=prev.global_start,
+                global_end=max(prev.global_end, curr.global_end),
+            )
+        else:
+            merged.append(curr)
+    return merged
+
+
 def _extract_caption_words(
     manifest: dict[str, Any],
     style: CaptionStyle,
@@ -119,7 +153,7 @@ def _extract_caption_words(
                 )
             )
         if scene_list:
-            scenes_words.append(scene_list)
+            scenes_words.append(merge_numeric_tokens(scene_list))
     if not scenes_words:
         raise CaptionError("No valid words found in transcription manifest")
     return scenes_words
@@ -193,18 +227,38 @@ def assign_word_lines(words: list[CaptionWord], style: CaptionStyle) -> list[int
     return [0 if i < split_idx else 1 for i in range(len(words))]
 
 
+def is_emphasized_token(text: str, keywords: frozenset[str]) -> bool:
+    """Return True if token contains a number or matches a scientific keyword."""
+    if re.search(r"\d", text):
+        return True
+    cleaned = re.sub(r"[^a-z0-9]", "", text.lower())
+    return cleaned in keywords
+
+
 def _render_highlighted_phrase(
     words: list[CaptionWord],
     active_index: int,
     line_indices: list[int],
     style: CaptionStyle,
 ) -> str:
-    """Render phrase text with the active word highlighted in yellow and others white."""
+    """Render phrase text with active-word yellow highlight, optional pop, and keyword emphasis."""
     lines: list[list[str]] = [[], []]
     for idx, (word, line_idx) in enumerate(zip(words, line_indices)):
         escaped = escape_ass_text(word.text)
         if idx == active_index:
-            token = f"{{\\c{style.highlight_color}}}{escaped}{{\\c{style.primary_color}}}"
+            if style.enable_pop_animation and style.pop_scale_percent > 100:
+                pop = style.pop_scale_percent
+                token = (
+                    f"{{\\c{style.highlight_color}"
+                    f"\\t(0,70,\\fscx{pop}\\fscy{pop})"
+                    f"\\t(70,150,\\fscx100\\fscy100)}}"
+                    f"{escaped}"
+                    f"{{\\c{style.primary_color}\\fscx100\\fscy100}}"
+                )
+            else:
+                token = f"{{\\c{style.highlight_color}}}{escaped}{{\\c{style.primary_color}}}"
+        elif style.emphasize_keywords and is_emphasized_token(word.text, style.keywords):
+            token = f"{{\\c{style.keyword_color}}}{escaped}{{\\c{style.primary_color}}}"
         else:
             token = escaped
         lines[min(line_idx, style.max_lines - 1)].append(token)

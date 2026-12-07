@@ -258,6 +258,8 @@ def validate_script(
     script: dict[str, Any],
     *,
     visual_style: str = DEFAULT_VISUAL_STYLE,
+    min_words: int = MIN_WORDS,
+    max_words: int = MAX_WORDS,
 ) -> dict[str, Any]:
     """Validate the assembled script and return validation metrics."""
     errors: list[str] = []
@@ -356,9 +358,9 @@ def validate_script(
             if script["hook"] not in scenes[0].get("narration", ""):
                 errors.append("First scene 'narration' must include 'hook'")
 
-    if not (MIN_WORDS <= total_words <= MAX_WORDS):
+    if not (min_words <= total_words <= max_words):
         errors.append(
-            f"Total narration word count ({total_words}) must be between {MIN_WORDS} and {MAX_WORDS}"
+            f"Total narration word count ({total_words}) must be between {min_words} and {max_words}"
         )
     if round(total_duration, 1) != float(TARGET_DURATION_SECONDS):
         errors.append(
@@ -372,7 +374,7 @@ def validate_script(
         "scene_count": len(scenes),
         "total_words": total_words,
         "total_estimated_duration": round(total_duration, 1),
-        "word_count_range": [MIN_WORDS, MAX_WORDS],
+        "word_count_range": [min_words, max_words],
         "fact_count": len(valid_fact_ids),
         "review_status": review["status"],
     }

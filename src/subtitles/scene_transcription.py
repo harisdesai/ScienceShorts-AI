@@ -15,13 +15,135 @@ from src.subtitles.transcriber import TranscriptionError, WhisperTranscriber
 
 DURATION_TAIL_TOLERANCE = 0.5
 
+_ONES: dict[str, int] = {
+    "zero": 0,
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+    "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
+}
+
+_TENS: dict[str, int] = {
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90,
+}
+
+_SCALES: dict[str, int] = {
+    "hundred": 100,
+    "thousand": 1000,
+    "million": 1_000_000,
+    "billion": 1_000_000_000,
+}
+
+_UK_TO_US_SPELLINGS: dict[str, str] = {
+    "travelling": "traveling",
+    "travelled": "traveled",
+    "traveller": "traveler",
+    "cancelled": "canceled",
+    "cancelling": "canceling",
+    "modelling": "modeling",
+    "modelled": "modeled",
+    "labelling": "labeling",
+    "labelled": "labeled",
+    "colour": "color",
+    "colours": "colors",
+    "behaviour": "behavior",
+    "behaviours": "behaviors",
+    "flavour": "flavor",
+    "vapour": "vapor",
+    "centre": "center",
+    "centres": "centers",
+    "kilometre": "kilometer",
+    "kilometres": "kilometers",
+    "metre": "meter",
+    "metres": "meters",
+    "litre": "liter",
+    "litres": "liters",
+    "analyse": "analyze",
+    "analysed": "analyzed",
+    "organise": "organize",
+    "organised": "organized",
+    "stabilise": "stabilize",
+    "stabilised": "stabilized",
+    "defence": "defense",
+    "grey": "gray",
+}
+
 
 class SceneTranscriptionError(Exception):
     """Raised when audio manifest validation or scene transcription fails."""
 
 
+def _is_number_word(token: str) -> bool:
+    return token in _ONES or token in _TENS or token in _SCALES
+
+
+def _words_to_number_str(num_tokens: list[str]) -> str:
+    total = 0
+    current = 0
+    for tok in num_tokens:
+        if tok in _ONES:
+            current += _ONES[tok]
+        elif tok in _TENS:
+            current += _TENS[tok]
+        elif tok == "hundred":
+            current = (current or 1) * 100
+        elif tok in _SCALES:
+            scale = _SCALES[tok]
+            total += (current or 1) * scale
+            current = 0
+    return str(total + current)
+
+
 def _normalize_tokens(text: str) -> list[str]:
-    return re.findall(r"\b[\w']+\b", text.lower())
+    """Normalize numbers (words/digits/commas) and UK/US spellings for comparison only."""
+    cleaned = re.sub(r"(?<=\d),(?=\d)", "", text.lower())
+    raw_tokens = re.findall(r"\b[\w']+\b", cleaned)
+
+    normalized: list[str] = []
+    idx = 0
+    while idx < len(raw_tokens):
+        tok = raw_tokens[idx]
+        if _is_number_word(tok):
+            num_group = [tok]
+            idx += 1
+            while idx < len(raw_tokens):
+                nxt = raw_tokens[idx]
+                if _is_number_word(nxt):
+                    num_group.append(nxt)
+                    idx += 1
+                elif nxt == "and" and idx + 1 < len(raw_tokens) and _is_number_word(raw_tokens[idx + 1]):
+                    idx += 1
+                else:
+                    break
+            normalized.append(_words_to_number_str(num_group))
+            continue
+
+        normalized.append(_UK_TO_US_SPELLINGS.get(tok, tok))
+        idx += 1
+
+    return normalized
 
 
 def _load_audio_manifest(manifest_path: Path) -> dict[str, Any]:
