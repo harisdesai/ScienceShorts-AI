@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 SUPPORTED_TRANSITIONS: tuple[str, ...] = (
     "cut",
@@ -94,11 +95,25 @@ def compute_xfade_offsets(
     return offsets
 
 
+def escape_ffmpeg_filter_path(path: Path | str) -> str:
+    """Escape a filesystem path (including Windows drive colons) for FFmpeg filter arguments."""
+    posix = Path(path).resolve().as_posix()
+    return (
+        posix.replace("\\", "\\\\")
+        .replace(":", "\\:")
+        .replace("'", "\\'")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
+    )
+
+
 def build_xfade_filter_complex(
     audio_durations: list[float],
     config: TransitionConfig,
+    *,
+    subtitles_path: Path | str | None = None,
 ) -> str:
-    """Build FFmpeg filter_complex combining visual xfade transitions and lossless audio concat."""
+    """Build FFmpeg filter_complex combining visual xfade transitions, optional ASS, and audio concat."""
     n = len(audio_durations)
     offsets = compute_xfade_offsets(audio_durations, config)
     xfade_name = XFADE_TRANSITION_MAP[config.transition]
@@ -118,7 +133,11 @@ def build_xfade_filter_complex(
         )
         prev_label = out_label
 
-    filters.append(f"[{prev_label}]format=yuv420p[vout]")
+    if subtitles_path is not None:
+        escaped_ass = escape_ffmpeg_filter_path(subtitles_path)
+        filters.append(f"[{prev_label}]ass='{escaped_ass}',format=yuv420p[vout]")
+    else:
+        filters.append(f"[{prev_label}]format=yuv420p[vout]")
 
     audio_inputs = "".join(f"[{n + i}:a]" for i in range(n))
     filters.append(f"{audio_inputs}concat=n={n}:v=0:a=1[aout]")

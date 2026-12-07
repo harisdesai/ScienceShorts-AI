@@ -15,6 +15,7 @@ from src.video.transitions import (
     build_xfade_filter_complex,
     compute_compensated_visual_durations,
     compute_xfade_offsets,
+    escape_ffmpeg_filter_path,
 )
 from src.video.ffmpeg_client import (
     FFmpegClient,
@@ -44,5 +45,6 @@ __all__ = [
     "compose_video",
     "compute_compensated_visual_durations",
     "compute_xfade_offsets",
+    "escape_ffmpeg_filter_path",
     "resolve_animation",
 ]

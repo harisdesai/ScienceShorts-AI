@@ -9,7 +9,11 @@ from pathlib import Path
 from typing import Any
 
 from src.video.animations import AnimationConfig, build_ken_burns_filter
-from src.video.transitions import TransitionConfig, build_xfade_filter_complex
+from src.video.transitions import (
+    TransitionConfig,
+    build_xfade_filter_complex,
+    escape_ffmpeg_filter_path,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -240,9 +244,14 @@ class FFmpegClient:
         transition_config: TransitionConfig,
         fps: int = 30,
         video_encoder: str = "libx264",
+        subtitles_path: Path | str | None = None,
     ) -> None:
-        """Apply visual xfade transitions while concatenating original audio tracks."""
-        filter_complex = build_xfade_filter_complex(audio_durations, transition_config)
+        """Apply visual xfade transitions (and optional ASS subtitles) while concatenating audio."""
+        filter_complex = build_xfade_filter_complex(
+            audio_durations,
+            transition_config,
+            subtitles_path=subtitles_path,
+        )
         args = [
             self.ffmpeg_bin,
             "-hide_banner",
@@ -288,8 +297,11 @@ class FFmpegClient:
         segment_paths: list[Path],
         output_path: Path | str,
         concat_list_path: Path | str,
+        *,
+        subtitles_path: Path | str | None = None,
+        video_encoder: str = "libx264",
     ) -> None:
-        """Concatenate rendered scene MP4 segments into a single MP4."""
+        """Concatenate rendered scene MP4 segments into a single MP4, optionally burning ASS."""
         list_file = Path(concat_list_path)
         lines = [
             f"file '{Path(seg).resolve().as_posix()}'"
@@ -309,12 +321,25 @@ class FFmpegClient:
             "0",
             "-i",
             str(list_file),
-            "-c",
-            "copy",
-            "-movflags",
-            "+faststart",
-            str(output_path),
         ]
+        if subtitles_path is not None:
+            escaped_ass = escape_ffmpeg_filter_path(subtitles_path)
+            args.extend(
+                [
+                    "-vf",
+                    f"ass='{escaped_ass}',format=yuv420p",
+                    "-c:v",
+                    video_encoder,
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-c:a",
+                    "copy",
+                ]
+            )
+        else:
+            args.extend(["-c", "copy"])
+
+        args.extend(["-movflags", "+faststart", str(output_path)])
         self._run(args)
 
     def probe_video(self, video_path: Path | str) -> dict[str, Any]:

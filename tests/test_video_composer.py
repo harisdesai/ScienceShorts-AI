@@ -17,9 +17,11 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.video import (  # noqa: E402
     FFmpegClient,
     FFmpegNotFoundError,
-    FFmpegTimeoutError,
     VideoComposer,
     VideoCompositionError,
+    build_xfade_filter_complex,
+    escape_ffmpeg_filter_path,
+    TransitionConfig,
 )
 
 
@@ -219,6 +221,77 @@ class TestVideoComposer(unittest.TestCase):
             client = FFmpegClient()
             with self.assertRaises(FFmpegNotFoundError):
                 client.check_availability()
+
+    def test_escape_ffmpeg_filter_path_windows_and_special_chars(self) -> None:
+        escaped = escape_ffmpeg_filter_path(r"C:\Users\asus\My [Subs]\it's\captions.ass")
+        self.assertEqual(escaped, r"C\:/Users/asus/My \[Subs\]/it\'s/captions.ass")
+
+    def test_subtitles_integration_with_and_without_transitions(self) -> None:
+        fc = build_xfade_filter_complex(
+            [5.0, 6.0],
+            TransitionConfig("crossfade", 0.25),
+            subtitles_path=Path(r"C:\Users\asus\captions.ass"),
+        )
+        self.assertIn(r"[vout_raw]ass='C\:/Users/asus/captions.ass',format=yuv420p[vout]", fc)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            a_manifest, i_manifest = _write_manifests(root, durations=[5.0, 6.0])
+            ass_file = root / "captions.ass"
+            ass_file.write_text("[Script Info]\n", encoding="utf-8")
+
+            commands: list[list[str]] = []
+
+            def fake_run(args, capture_output=True, text=True, timeout=None, check=False):  # type: ignore[no-untyped-def]
+                commands.append(list(args))
+                exe = args[0]
+                if exe == "ffmpeg" and "-encoders" in args:
+                    return subprocess.CompletedProcess(args, 0, stdout=" V..... libx264\n", stderr="")
+                if exe == "ffmpeg" and "-version" in args:
+                    return subprocess.CompletedProcess(args, 0, stdout="ok", stderr="")
+                if exe == "ffprobe" and "-version" in args:
+                    return subprocess.CompletedProcess(args, 0, stdout="ok", stderr="")
+                if exe == "ffmpeg":
+                    out_file = Path(args[-1])
+                    out_file.parent.mkdir(parents=True, exist_ok=True)
+                    out_file.write_bytes(b"FAKE_CAPTIONED_MP4")
+                    return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+                if exe == "ffprobe":
+                    probe = {
+                        "format": {"duration": "11.000"},
+                        "streams": [
+                            {
+                                "codec_type": "video",
+                                "codec_name": "h264",
+                                "width": 1080,
+                                "height": 1920,
+                                "r_frame_rate": "30/1",
+                                "pix_fmt": "yuv420p",
+                            },
+                            {"codec_type": "audio", "codec_name": "aac"},
+                        ],
+                    }
+                    return subprocess.CompletedProcess(args, 0, stdout=json.dumps(probe), stderr="")
+                raise AssertionError(f"Unexpected command: {args}")
+
+            with patch("subprocess.run", side_effect=fake_run):
+                composer = VideoComposer(output_root=root / "videos")
+                res = composer.compose(
+                    a_manifest,
+                    i_manifest,
+                    enable_transitions=False,
+                    subtitles_path=ass_file,
+                )
+                self.assertTrue(res.subtitles_applied)
+                concat_cmds = [c for c in commands if "concat" in c]
+                self.assertEqual(len(concat_cmds), 1)
+                self.assertIn("-c:a", concat_cmds[0])
+                self.assertIn("copy", concat_cmds[0])
+                self.assertTrue(any("ass='" in arg for arg in concat_cmds[0]))
+
+                # Missing subtitles file raises VideoCompositionError
+                with self.assertRaises(VideoCompositionError):
+                    composer.compose(a_manifest, i_manifest, subtitles_path=root / "missing.ass")
 
 
 if __name__ == "__main__":

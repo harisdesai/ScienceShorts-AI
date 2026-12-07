@@ -45,6 +45,7 @@ class VideoResult:
     scene_animations: tuple[str, ...] = ()
     transition: str = "cut"
     transition_duration: float = 0.0
+    subtitles_applied: bool = False
 
 
 def _load_json_dict(path: Path, label: str) -> dict[str, Any]:
@@ -188,6 +189,8 @@ class VideoComposer:
         transition: str = DEFAULT_TRANSITION,
         transition_duration: float = DEFAULT_TRANSITION_DURATION,
         enable_transitions: bool = True,
+        subtitles_path: Path | str | None = None,
+        enable_subtitles: bool = True,
         output_filename: str | None = None,
     ) -> VideoResult:
         """Compose, concatenate, and verify a final MP4 from audio and image manifests."""
@@ -197,6 +200,14 @@ class VideoComposer:
             audio_manifest,
             image_manifest,
         )
+
+        effective_subtitles: Path | None = None
+        if enable_subtitles and subtitles_path is not None:
+            candidate = Path(subtitles_path)
+            if not candidate.exists() or not candidate.is_file():
+                raise VideoCompositionError(f"Subtitles file not found: {candidate}")
+            effective_subtitles = candidate
+
         scene_animations = self._resolve_scene_animations(
             paired_scenes,
             script_path=script_path,
@@ -265,6 +276,7 @@ class VideoComposer:
                         transition_config=t_cfg,
                         fps=self.fps,
                         video_encoder=encoder,
+                        subtitles_path=effective_subtitles,
                     )
                 else:
                     for scene, anim in zip(paired_scenes, scene_animations):
@@ -289,6 +301,8 @@ class VideoComposer:
                         segment_paths,
                         staged_output,
                         concat_list,
+                        subtitles_path=effective_subtitles,
+                        video_encoder=encoder,
                     )
                 probe = self.client.probe_video(staged_output)
             except FFmpegError as exc:
@@ -314,6 +328,7 @@ class VideoComposer:
             scene_animations=tuple(scene_animations),
             transition=effective_transition,
             transition_duration=effective_transition_dur,
+            subtitles_applied=effective_subtitles is not None,
         )
 
     def _verify_probe(self, probe: dict[str, Any], expected_duration: float) -> None:

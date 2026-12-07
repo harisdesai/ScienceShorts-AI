@@ -1,0 +1,45 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+credentials.json
+client_secret*.json
+token.json
+
+# AI models
+models/
+*.safetensors
+*.ckpt
+*.gguf
+*.pth
+*.onnx
+
+# Generated content
+outputs/
+downloads/
+temp/
+cache/
+logs/
+
+# Local database
+*.db
+*.sqlite
+*.sqlite3
+
+# System files
+Thumbs.db
+.DS_Store
+.venv/
+outputs/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
