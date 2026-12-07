@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import re
 import shutil
 import tempfile
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -326,4 +328,190 @@ def transcribe_scenes(
         shutil.move(str(staged_manifest), str(final_manifest_path))
 
     manifest["manifest_path"] = str(final_manifest_path)
+    return manifest
+
+
+def _atomic_write_manifest(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".staging_t_") as tmp:
+        staged = Path(tmp) / path.name
+        staged.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        shutil.move(str(staged), str(path))
+
+
+def compute_audio_manifest_hash(audio_manifest_path: Path | str) -> str:
+    """Compute SHA-256 of the audio manifest JSON file for stale-review detection."""
+    path = Path(audio_manifest_path)
+    if not path.exists() or not path.is_file():
+        return ""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def compute_transcription_content_hash(manifest: dict[str, Any]) -> str:
+    """Compute deterministic SHA-256 of transcription content excluding review metadata."""
+    scenes_core: list[dict[str, Any]] = []
+    for scene in manifest.get("scenes") or []:
+        if not isinstance(scene, dict):
+            continue
+        scenes_core.append(
+            {
+                "scene_id": scene.get("scene_id"),
+                "audio_path": scene.get("audio_path"),
+                "transcribed_text": scene.get("transcribed_text"),
+                "expected_narration": scene.get("expected_narration"),
+                "has_mismatch": bool(scene.get("has_mismatch")),
+                "word_match_ratio": scene.get("word_match_ratio"),
+                "words": [
+                    {
+                        "word": w.get("word"),
+                        "start": w.get("start"),
+                        "end": w.get("end"),
+                        "global_start": w.get("global_start"),
+                        "global_end": w.get("global_end"),
+                    }
+                    for w in (scene.get("words") or [])
+                    if isinstance(w, dict)
+                ],
+            }
+        )
+    core = {
+        "script_id": manifest.get("script_id"),
+        "audio_manifest_path": manifest.get("audio_manifest_path"),
+        "mismatched_scenes": manifest.get("mismatched_scenes") or [],
+        "scenes": scenes_core,
+    }
+    raw = json.dumps(core, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def has_valid_transcription_review(
+    manifest: dict[str, Any],
+    *,
+    audio_manifest_path: Path | str | None = None,
+) -> bool:
+    """Return True only when all mismatches are explicitly resolved and hashes match."""
+    review = manifest.get("transcription_review")
+    if not isinstance(review, dict):
+        return False
+    if review.get("status") != "resolved" or review.get("confirmed") is not True:
+        return False
+    if not str(review.get("notes") or "").strip():
+        return False
+
+    mismatched_ids = set(manifest.get("mismatched_scenes") or [])
+    for scene in manifest.get("scenes") or []:
+        if isinstance(scene, dict) and scene.get("has_mismatch"):
+            mismatched_ids.add(scene.get("scene_id"))
+
+    resolved_ids = set(review.get("resolved_scenes") or [])
+    if not mismatched_ids.issubset(resolved_ids):
+        return False
+
+    if review.get("transcription_hash") != compute_transcription_content_hash(manifest):
+        return False
+
+    resolved_audio = audio_manifest_path or manifest.get("audio_manifest_path")
+    if resolved_audio:
+        audio_hash = compute_audio_manifest_hash(resolved_audio)
+        if not audio_hash or review.get("audio_hash") != audio_hash:
+            return False
+
+    return True
+
+
+def update_caption_words(
+    manifest_path: Path | str,
+    *,
+    scene_id: int,
+    updated_words: list[str],
+) -> dict[str, Any]:
+    """Update caption display words for a scene while preserving timestamps and original transcription."""
+    path = Path(manifest_path)
+    if not path.exists():
+        raise SceneTranscriptionError(f"Transcription manifest not found: {path}")
+
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    target_scene = next(
+        (
+            s
+            for s in (manifest.get("scenes") or [])
+            if isinstance(s, dict) and s.get("scene_id") == scene_id
+        ),
+        None,
+    )
+    if target_scene is None:
+        raise SceneTranscriptionError(f"Scene {scene_id} not found in {path}")
+
+    words = target_scene.get("words") or []
+    if len(updated_words) != len(words):
+        raise SceneTranscriptionError(
+            f"Expected {len(words)} words for scene {scene_id}, got {len(updated_words)}"
+        )
+
+    cleaned_words = [str(w).strip() for w in updated_words]
+    if any(not w for w in cleaned_words):
+        raise SceneTranscriptionError("Caption words must not be empty.")
+
+    if "original_words" not in target_scene:
+        target_scene["original_words"] = [str(w.get("word", "")) for w in words]
+
+    for word_entry, new_word in zip(words, cleaned_words):
+        word_entry["word"] = new_word
+
+    # Require fresh human confirmation after editing caption words.
+    manifest.pop("transcription_review", None)
+    _atomic_write_manifest(path, manifest)
+    return manifest
+
+
+def resolve_transcription_review(
+    manifest_path: Path | str,
+    *,
+    notes: str,
+    confirmed: bool,
+    audio_manifest_path: Path | str | None = None,
+) -> dict[str, Any]:
+    """Persist an explicit human resolution for transcription mismatches tied to content hashes."""
+    if confirmed is not True:
+        raise SceneTranscriptionError(
+            "Explicit human confirmation is required before resolving transcription mismatches."
+        )
+    clean_notes = notes.strip()
+    if not clean_notes:
+        raise SceneTranscriptionError(
+            "Review notes are required before resolving transcription mismatches."
+        )
+
+    path = Path(manifest_path)
+    if not path.exists():
+        raise SceneTranscriptionError(f"Transcription manifest not found: {path}")
+
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    resolved_audio = audio_manifest_path or manifest.get("audio_manifest_path")
+    if not resolved_audio:
+        raise SceneTranscriptionError("Audio manifest path is missing from transcription manifest.")
+    audio_hash = compute_audio_manifest_hash(resolved_audio)
+    if not audio_hash:
+        raise SceneTranscriptionError(f"Audio manifest not found: {resolved_audio}")
+
+    mismatched_ids = list(manifest.get("mismatched_scenes") or [])
+    for scene in manifest.get("scenes") or []:
+        if isinstance(scene, dict) and scene.get("has_mismatch"):
+            sid = scene.get("scene_id")
+            if sid not in mismatched_ids:
+                mismatched_ids.append(sid)
+
+    manifest["transcription_review"] = {
+        "status": "resolved",
+        "confirmed": True,
+        "notes": clean_notes,
+        "audio_hash": audio_hash,
+        "transcription_hash": compute_transcription_content_hash(manifest),
+        "resolved_scenes": mismatched_ids,
+        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+    }
+    _atomic_write_manifest(path, manifest)
     return manifest

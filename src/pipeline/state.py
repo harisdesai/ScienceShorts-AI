@@ -86,6 +86,7 @@ class PipelineState:
     visual_review: dict[str, str] = field(default_factory=_default_review)
     video_review: dict[str, str] = field(default_factory=_default_review)
     attributions: list[dict[str, Any]] = field(default_factory=list)
+    config_snapshot: dict[str, Any] = field(default_factory=dict)
     stages: dict[str, dict[str, Any]] = field(default_factory=default_stages)
     created_at: str = field(default_factory=utc_now_iso)
     updated_at: str = field(default_factory=utc_now_iso)
@@ -104,6 +105,8 @@ class PipelineState:
             if name in self.stages and self.stages[name]["status"] != "pending":
                 self.stages[name]["status"] = "invalidated"
                 self.stages[name]["error"] = ""
+        if "video" in targets or "audio_mix" in targets:
+            self.final_video_path = ""
         if stage_name in ("script", "audio", "shot_plan", "images"):
             self.visual_review = _default_review()
         self.video_review = _default_review()
@@ -120,6 +123,7 @@ class PipelineState:
             "visual_review": self.visual_review,
             "video_review": self.video_review,
             "attributions": self.attributions,
+            "config_snapshot": self.config_snapshot,
             "stages": self.stages,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
@@ -131,16 +135,24 @@ class PipelineState:
         for name, record in (data.get("stages") or {}).items():
             if name in stages and isinstance(record, dict):
                 stages[name].update(record)
+        final_video_path = str(data.get("final_video_path", ""))
+        if (
+            stages.get("video", {}).get("status") != "completed"
+            or stages.get("audio_mix", {}).get("status") != "completed"
+        ):
+            final_video_path = ""
+
         return cls(
             job_id=str(data["job_id"]),
             topic=str(data["topic"]),
             status=str(data.get("status", "pending_script_approval")),
             progress=float(data.get("progress", 0.0)),
             script_path=str(data.get("script_path", "")),
-            final_video_path=str(data.get("final_video_path", "")),
+            final_video_path=final_video_path,
             visual_review=dict(data.get("visual_review") or _default_review()),
             video_review=dict(data.get("video_review") or _default_review()),
             attributions=list(data.get("attributions") or []),
+            config_snapshot=dict(data.get("config_snapshot") or {}),
             stages=stages,
             created_at=str(data.get("created_at", utc_now_iso())),
             updated_at=str(data.get("updated_at", utc_now_iso())),

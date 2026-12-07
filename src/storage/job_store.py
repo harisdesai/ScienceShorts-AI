@@ -51,13 +51,21 @@ def _extract_job_record(
     resolved_state_path = (
         str(state_path) if state_path is not None else str(payload.get("state_path") or "")
     )
+    final_video_path = str(payload.get("final_video_path") or "")
+    stages = payload.get("stages")
+    if isinstance(stages, Mapping):
+        video_status = str((stages.get("video") or {}).get("status") or "")
+        audio_mix_status = str((stages.get("audio_mix") or {}).get("status") or "")
+        if video_status != "completed" or audio_mix_status != "completed":
+            final_video_path = ""
+
     return {
         "job_id": job_id,
         "topic": str(payload.get("topic") or ""),
         "status": str(payload.get("status") or ""),
         "progress": float(payload.get("progress") or 0.0),
         "state_path": resolved_state_path,
-        "final_video_path": str(payload.get("final_video_path") or ""),
+        "final_video_path": final_video_path,
         "created_at": str(payload.get("created_at") or ""),
         "updated_at": str(payload.get("updated_at") or ""),
     }

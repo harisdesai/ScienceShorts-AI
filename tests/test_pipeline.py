@@ -629,6 +629,8 @@ class TestPipelineJobStoreIntegration(unittest.TestCase):
             final_video.parent.mkdir(parents=True, exist_ok=True)
             final_video.write_bytes(b"MP4")
             persisted = load_state(state_path)
+            persisted.stages["video"]["status"] = "completed"
+            persisted.stages["audio_mix"]["status"] = "completed"
             persisted.final_video_path = str(final_video)
             state_path.write_text(
                 json.dumps(persisted.to_dict(), indent=2), encoding="utf-8"
@@ -642,6 +644,281 @@ class TestPipelineJobStoreIntegration(unittest.TestCase):
             self.assertTrue(
                 any("Failed to sync job 'job_warn'" in msg for msg in review_logs.output)
             )
+
+    def test_visual_approval_preserved_after_shot_manifest_sync_and_safeguard_intact(self) -> None:
+        from src.pipeline.orchestrator import _sha256_json
+        from src.pipeline.state import save_state
+
+        with tempfile.TemporaryDirectory() as tmp:
+            outputs_root = Path(tmp) / "outputs"
+            cfg = PipelineConfig(
+                outputs_root=outputs_root,
+                use_multishot=True,
+                require_visual_review=True,
+                enable_subtitles=False,
+                enable_overlays=False,
+                enable_sfx=False,
+            )
+            counts = {"shot_images": 0}
+
+            def fake_audio(script_path, **kwargs):
+                out = outputs_root / "audio" / "moon_test" / "audio_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                wav = out.parent / "scene_01.wav"
+                wav.write_bytes(b"RIFF")
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "scenes": [{"scene_id": 1, "audio_path": str(wav)}],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            def fake_plan(script_path, audio_manifest_path, **kwargs):
+                out = outputs_root / "images" / "moon_test" / "shot_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "shots": [
+                                {
+                                    "shot_id": 1,
+                                    "scene_id": 1,
+                                    "duration": 3.0,
+                                    "image_prompt": "initial prompt",
+                                    "needs_replacement": False,
+                                }
+                            ],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            def fake_shot_images(shot_manifest_path, **kwargs):
+                counts["shot_images"] += 1
+                out = outputs_root / "images" / "moon_test" / "shot_image_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                img = out.parent / "shot_01.png"
+                img.write_bytes(b"PNG")
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "shots": [
+                                {
+                                    "shot_id": 1,
+                                    "image_path": str(img),
+                                    "needs_replacement": False,
+                                }
+                            ],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            def fake_transcribe(audio_manifest_path, **kwargs):
+                out = outputs_root / "subtitles" / "moon_test" / "transcription_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "needs_review": False,
+                            "mismatched_scenes": [],
+                            "scenes": [],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            orch = PipelineOrchestrator(
+                config=cfg,
+                script_generator=_StubScriptGenerator(outputs_root / "scripts"),  # type: ignore[arg-type]
+                video_composer=_StubVideoComposer(),  # type: ignore[arg-type]
+                audio_mixer=_StubAudioMixer(),  # type: ignore[arg-type]
+                scene_audio_fn=fake_audio,
+                shot_planner_fn=fake_plan,
+                shot_images_fn=fake_shot_images,
+                transcribe_scenes_fn=fake_transcribe,
+            )
+
+            state = orch.start("Moon", ["Tides shrink."], job_id="job_vr_sync")
+            state_path = orch.state_path_for("job_vr_sync")
+            review_script_file(state.script_path, "approved", notes="OK")
+
+            with self.assertRaises(PipelineError):
+                orch.resume(state_path)
+            self.assertEqual(counts["shot_images"], 1)
+
+            # Simulate shot replacement / flag update in Visual Review with synced images.input_hash
+            current_state = load_state(state_path)
+            shot_manifest_path = Path(current_state.stages["shot_plan"]["output_path"])
+            shot_manifest = json.loads(shot_manifest_path.read_text(encoding="utf-8"))
+            shot_manifest["shots"][0]["image_prompt"] = "replaced prompt"
+            shot_manifest_path.write_text(json.dumps(shot_manifest), encoding="utf-8")
+
+            current_state.stages["images"]["input_hash"] = _sha256_json(
+                {"shot_manifest": shot_manifest_path.read_text(encoding="utf-8")}
+            )
+            save_state(current_state, state_path)
+
+            approve_visuals(state_path, notes="Replacement verified")
+            final_state = orch.resume(state_path)
+            self.assertEqual(final_state.status, "pending_video_review")
+            self.assertEqual(counts["shot_images"], 1)
+
+            # Safeguard: un-synced shot_manifest mutation still invalidates visual approval
+            shot_manifest["shots"][0]["image_prompt"] = "unsynced edit"
+            shot_manifest_path.write_text(json.dumps(shot_manifest), encoding="utf-8")
+            with self.assertRaises(PipelineError) as ctx:
+                orch.resume(state_path)
+            self.assertIn("Visual review approval required", str(ctx.exception))
+
+    def test_orchestrator_transcription_review_resolution_and_stale_safeguard(self) -> None:
+        from src.subtitles.scene_transcription import resolve_transcription_review
+
+        with tempfile.TemporaryDirectory() as tmp:
+            outputs_root = Path(tmp) / "outputs"
+            cfg = PipelineConfig(
+                outputs_root=outputs_root,
+                use_multishot=True,
+                require_visual_review=True,
+                enable_subtitles=False,
+                enable_overlays=False,
+                enable_sfx=False,
+            )
+
+            def fake_audio(script_path, **kwargs):
+                out = outputs_root / "audio" / "moon_test" / "audio_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                wav = out.parent / "scene_01.wav"
+                wav.write_bytes(b"RIFF")
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "scenes": [{"scene_id": 1, "audio_path": str(wav)}],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            def fake_plan(script_path, audio_manifest_path, **kwargs):
+                out = outputs_root / "images" / "moon_test" / "shot_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "shots": [{"shot_id": 1, "scene_id": 1, "duration": 3.0}],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            def fake_shot_images(shot_manifest_path, **kwargs):
+                out = outputs_root / "images" / "moon_test" / "shot_image_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                img = out.parent / "shot_01.png"
+                img.write_bytes(b"PNG")
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "shots": [
+                                {
+                                    "shot_id": 1,
+                                    "image_path": str(img),
+                                    "needs_replacement": False,
+                                }
+                            ],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            def fake_transcribe_mismatch(audio_manifest_path, **kwargs):
+                out = outputs_root / "subtitles" / "moon_test" / "transcription_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "audio_manifest_path": str(audio_manifest_path),
+                            "needs_review": True,
+                            "mismatched_scenes": [1],
+                            "scenes": [
+                                {
+                                    "scene_id": 1,
+                                    "has_mismatch": True,
+                                    "transcribed_text": "bad text",
+                                    "expected_narration": "good text",
+                                    "word_match_ratio": 0.5,
+                                    "words": [
+                                        {
+                                            "word": "bad",
+                                            "start": 0.0,
+                                            "end": 0.4,
+                                            "global_start": 0.0,
+                                            "global_end": 0.4,
+                                        }
+                                    ],
+                                }
+                            ],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            orch = PipelineOrchestrator(
+                config=cfg,
+                script_generator=_StubScriptGenerator(outputs_root / "scripts"),  # type: ignore[arg-type]
+                video_composer=_StubVideoComposer(),  # type: ignore[arg-type]
+                audio_mixer=_StubAudioMixer(),  # type: ignore[arg-type]
+                scene_audio_fn=fake_audio,
+                shot_planner_fn=fake_plan,
+                shot_images_fn=fake_shot_images,
+                transcribe_scenes_fn=fake_transcribe_mismatch,
+            )
+
+            state = orch.start("Moon", ["Tides shrink."], job_id="job_tr_flow")
+            state_path = orch.state_path_for("job_tr_flow")
+            review_script_file(state.script_path, "approved", notes="OK")
+
+            with self.assertRaises(PipelineError):
+                orch.resume(state_path)
+            approve_visuals(state_path, notes="Visuals OK")
+
+            # Unresolved mismatch pauses at paused_for_review
+            with self.assertRaises(PipelineError):
+                orch.resume(state_path)
+            paused = load_state(state_path)
+            self.assertEqual(paused.status, "paused_for_review")
+            self.assertEqual(paused.visual_review["status"], "approved")
+
+            # Resolve mismatch and resume to pending_video_review
+            t_path = Path(paused.stages["transcription"]["output_path"])
+            a_path = Path(paused.stages["audio"]["output_path"])
+            resolve_transcription_review(
+                t_path,
+                notes="Verified pronunciation",
+                confirmed=True,
+                audio_manifest_path=a_path,
+            )
+            final_state = orch.resume(state_path)
+            self.assertEqual(final_state.status, "pending_video_review")
+            self.assertEqual(final_state.visual_review["status"], "approved")
 
 
 if __name__ == "__main__":

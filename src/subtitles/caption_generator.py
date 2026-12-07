@@ -1,4 +1,4 @@
-"""ASS subtitle generator consuming transcription_manifest.json."""
+﻿"""ASS subtitle generator consuming transcription_manifest.json."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from src.subtitles.caption_style import CaptionStyle, build_ass_header
+from src.subtitles.scene_transcription import has_valid_transcription_review
 
 
 class CaptionError(Exception):
@@ -69,7 +70,11 @@ def _load_and_validate_manifest(
 
     if not allow_mismatches:
         mismatched = data.get("mismatched_scenes") or []
-        if data.get("needs_review") or mismatched:
+        has_mismatch_flag = bool(data.get("needs_review") or mismatched) or any(
+            isinstance(s, dict) and s.get("has_mismatch")
+            for s in (data.get("scenes") or [])
+        )
+        if has_mismatch_flag and not has_valid_transcription_review(data):
             raise CaptionError(
                 f"Transcription manifest has unresolved mismatches in scenes {mismatched}; "
                 "resolve mismatches or pass allow_mismatches=True"
@@ -82,7 +87,11 @@ def _load_and_validate_manifest(
     for idx, scene in enumerate(scenes, start=1):
         if not isinstance(scene, dict):
             raise CaptionError(f"Scene {idx} must be a JSON object")
-        if not allow_mismatches and scene.get("has_mismatch"):
+        if (
+            not allow_mismatches
+            and scene.get("has_mismatch")
+            and not has_valid_transcription_review(data)
+        ):
             raise CaptionError(
                 f"Scene {scene.get('scene_id', idx)} has an unresolved transcription mismatch"
             )
@@ -350,3 +359,4 @@ def generate_captions(
         "phrase_count": len(phrases),
         "word_count": total_words,
     }
+

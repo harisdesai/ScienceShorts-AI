@@ -165,6 +165,8 @@ class TestJobStore(unittest.TestCase):
             updated_payload = state.to_dict()
             updated_payload["status"] = "pending_video_review"
             updated_payload["progress"] = 1.0
+            updated_payload["stages"]["video"]["status"] = "completed"
+            updated_payload["stages"]["audio_mix"]["status"] = "completed"
             updated_payload["final_video_path"] = "outputs/videos/moon/final.mp4"
             updated_payload["updated_at"] = "2026-12-07T11:20:00+00:00"
             state_file.write_text(json.dumps(updated_payload, indent=2), encoding="utf-8")

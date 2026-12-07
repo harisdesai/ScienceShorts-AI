@@ -23,7 +23,10 @@ from src.pipeline.state import PipelineState, load_state, save_state, utc_now_is
 from src.scripts.generator import ScriptGenerator
 from src.storage.job_store import JobStore
 from src.subtitles.caption_generator import generate_captions
-from src.subtitles.scene_transcription import transcribe_scenes
+from src.subtitles.scene_transcription import (
+    has_valid_transcription_review,
+    transcribe_scenes,
+)
 from src.subtitles.transcriber import WhisperTranscriber
 from src.tts.engine import KokoroTTS
 from src.tts.scene_audio import generate_scene_audio
@@ -220,6 +223,8 @@ class PipelineOrchestrator:
         generate_overlays_fn: Callable[..., dict[str, Any]] = generate_overlays_ass,
         job_store: JobStore | None = None,
     ) -> None:
+        self._explicit_config = config is not None
+        self._explicit_job_store = job_store is not None
         self.config = config or PipelineConfig()
         self.script_generator = script_generator
         self.tts = tts
@@ -257,7 +262,12 @@ class PipelineOrchestrator:
             f"{_slugify(topic)}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
         )
         state_path = self.state_path_for(resolved_job_id)
-        state = PipelineState(job_id=resolved_job_id, topic=topic, status="running")
+        state = PipelineState(
+            job_id=resolved_job_id,
+            topic=topic,
+            status="running",
+            config_snapshot=self.config.to_dict(),
+        )
 
         script_gen = self.script_generator or ScriptGenerator(
             model=self.config.ollama_model,
@@ -363,6 +373,14 @@ class PipelineOrchestrator:
             raise PipelineError(f"Pipeline state file not found: {resolved_state_path}")
 
         state = load_state(resolved_state_path)
+        if not self._explicit_config and state.config_snapshot:
+            self.config = PipelineConfig.from_dict(state.config_snapshot)
+            if not self._explicit_job_store:
+                self.job_store = JobStore(
+                    self.config.job_db_path or (self.config.outputs_root / "database" / "jobs.db")
+                )
+        elif not self._explicit_config and not self._explicit_job_store:
+            self.job_store = _default_job_store_for_state_path(resolved_state_path)
         script_path = Path(state.script_path)
         if not script_path.exists():
             raise PipelineError(f"Script file not found: {script_path}")
@@ -448,7 +466,17 @@ class PipelineOrchestrator:
                 lambda: Path(
                     self._shot_images_fn(
                         shot_manifest_path,
-                        generator=self.image_generator,
+                        generator=self.image_generator
+                        or ImageGenerator(
+                            output_dir=self.config.outputs_root / "images" / script_id / "shots",
+                            checkpoint=self.config.image_checkpoint,
+                            width=self.config.image_width,
+                            height=self.config.image_height,
+                            steps=self.config.image_steps,
+                            cfg=self.config.image_cfg,
+                            sampler_name=self.config.image_sampler,
+                            scheduler=self.config.image_scheduler,
+                        ),
                         output_root=self.config.outputs_root / "images",
                     )["manifest_path"]
                 ),
@@ -540,12 +568,15 @@ class PipelineOrchestrator:
 
         t_data = json.loads(transcription_manifest_path.read_text(encoding="utf-8"))
         if t_data.get("needs_review") and not self.config.allow_transcription_mismatches:
-            mismatched = t_data.get("mismatched_scenes", [])
-            msg = f"Unresolved transcription mismatches in scenes {mismatched}; human review required"
-            state.status = "paused_for_review"
-            state.stages["transcription"]["error"] = msg
-            self._save_and_sync(state, resolved_state_path)
-            raise PipelineError(msg)
+            if not has_valid_transcription_review(
+                t_data, audio_manifest_path=audio_manifest_path
+            ):
+                mismatched = t_data.get("mismatched_scenes", [])
+                msg = f"Unresolved transcription mismatches in scenes {mismatched}; human review required"
+                state.status = "paused_for_review"
+                state.stages["transcription"]["error"] = msg
+                self._save_and_sync(state, resolved_state_path)
+                raise PipelineError(msg)
 
         # 4. Captions
         subtitles_path: Path | None = None
@@ -618,7 +649,10 @@ class PipelineOrchestrator:
             }
         )
         composer = self.video_composer or VideoComposer(
-            output_root=self.config.outputs_root / "videos"
+            output_root=self.config.outputs_root / "videos",
+            width=self.config.video_width,
+            height=self.config.video_height,
+            fps=self.config.video_fps,
         )
         attributions_holder: list[dict[str, Any]] = []
 

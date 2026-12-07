@@ -19,6 +19,12 @@ from src.subtitles import (  # noqa: E402
     WordTimestamp,
     transcribe_scenes,
 )
+from src.subtitles.caption_generator import CaptionError, generate_captions  # noqa: E402
+from src.subtitles.scene_transcription import (  # noqa: E402
+    has_valid_transcription_review,
+    resolve_transcription_review,
+    update_caption_words,
+)
 
 
 class _MockTranscriber:
@@ -264,6 +270,144 @@ class TestSceneTranscription(unittest.TestCase):
             # Genuine mismatch in scene 2 is still flagged
             self.assertTrue(s2["has_mismatch"])
             self.assertEqual(result["mismatched_scenes"], [2])
+
+    def test_transcription_review_resolution_and_stale_approval_safeguards(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            audio_dir = root / "audio" / "saturn_test"
+            audio_dir.mkdir(parents=True, exist_ok=True)
+            wav = audio_dir / "scene_01.wav"
+            wav.write_bytes(b"RIFF")
+
+            audio_manifest = {
+                "script_id": "saturn_test",
+                "total_duration": 2.0,
+                "scenes": [
+                    {
+                        "scene_id": 1,
+                        "audio_path": str(wav),
+                        "duration": 2.0,
+                        "start_time": 0.0,
+                        "end_time": 2.0,
+                    }
+                ],
+            }
+            audio_manifest_path = audio_dir / "audio_manifest.json"
+            audio_manifest_path.write_text(json.dumps(audio_manifest), encoding="utf-8")
+
+            script_path = root / "saturn_test.json"
+            script_path.write_text(
+                json.dumps(
+                    {
+                        "scenes": [
+                            {
+                                "scene_id": 1,
+                                "narration": "Saturn's Roche limit shreds moons.",
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            mock_t = _MockTranscriber(
+                [
+                    TranscriptionResult(
+                        text="Saturn's roach limit shreds moons.",
+                        words=(
+                            WordTimestamp("Saturn's", 0.1, 0.5, 0.98),
+                            WordTimestamp("roach", 0.6, 0.9, 0.81),
+                            WordTimestamp("limit", 1.0, 1.3, 0.96),
+                            WordTimestamp("shreds", 1.4, 1.7, 0.97),
+                            WordTimestamp("moons.", 1.75, 1.95, 0.99),
+                        ),
+                        language="en",
+                    )
+                ]
+            )
+            result = transcribe_scenes(
+                audio_manifest_path,
+                script_path=script_path,
+                transcriber=mock_t,  # type: ignore[arg-type]
+                output_root=root / "subtitles",
+            )
+            t_manifest_path = Path(result["manifest_path"])
+
+            # Unresolved mismatch is blocked by default
+            self.assertFalse(has_valid_transcription_review(result))
+            with self.assertRaises(CaptionError):
+                generate_captions(t_manifest_path, output_root=root / "subtitles")
+
+            # Missing confirmation or notes must be rejected
+            with self.assertRaises(SceneTranscriptionError):
+                resolve_transcription_review(
+                    t_manifest_path, notes="Looks ok", confirmed=False
+                )
+            with self.assertRaises(SceneTranscriptionError):
+                resolve_transcription_review(
+                    t_manifest_path, notes="   ", confirmed=True
+                )
+
+            # Correct caption words while preserving timestamps and original transcription
+            updated = update_caption_words(
+                t_manifest_path,
+                scene_id=1,
+                updated_words=["Saturn's", "Roche", "limit", "shreds", "moons."],
+            )
+            scene = updated["scenes"][0]
+            self.assertEqual(scene["transcribed_text"], "Saturn's roach limit shreds moons.")
+            self.assertEqual(scene["words"][1]["word"], "Roche")
+            self.assertEqual(scene["words"][1]["start"], 0.6)
+            self.assertEqual(scene["words"][1]["global_start"], 0.6)
+            self.assertEqual(
+                scene["original_words"],
+                ["Saturn's", "roach", "limit", "shreds", "moons."],
+            )
+            # Editing words alone does not auto-resolve the mismatch
+            self.assertFalse(has_valid_transcription_review(updated))
+
+            # Explicit confirmation + notes resolves the mismatch for matching hashes
+            resolved = resolve_transcription_review(
+                t_manifest_path,
+                notes="Verified audio pronunciation of Roche limit.",
+                confirmed=True,
+                audio_manifest_path=audio_manifest_path,
+            )
+            self.assertTrue(
+                has_valid_transcription_review(
+                    resolved, audio_manifest_path=audio_manifest_path
+                )
+            )
+            cap_res = generate_captions(
+                t_manifest_path,
+                output_root=root / "subtitles",
+                allow_mismatches=False,
+            )
+            self.assertTrue(Path(cap_res["output_path"]).exists())
+
+            # Stale approval: mutating transcription words invalidates resolution
+            tampered = json.loads(t_manifest_path.read_text(encoding="utf-8"))
+            tampered["scenes"][0]["words"][1]["word"] = "other"
+            self.assertFalse(
+                has_valid_transcription_review(
+                    tampered, audio_manifest_path=audio_manifest_path
+                )
+            )
+
+            # Stale approval: mutating audio manifest invalidates resolution
+            audio_manifest["total_duration"] = 2.5
+            audio_manifest_path.write_text(json.dumps(audio_manifest), encoding="utf-8")
+            self.assertFalse(
+                has_valid_transcription_review(
+                    resolved, audio_manifest_path=audio_manifest_path
+                )
+            )
+            with self.assertRaises(CaptionError):
+                generate_captions(
+                    t_manifest_path,
+                    output_root=root / "subtitles",
+                    allow_mismatches=False,
+                )
 
 
 if __name__ == "__main__":
