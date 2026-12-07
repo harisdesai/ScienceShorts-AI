@@ -21,8 +21,11 @@ from src.pipeline import (  # noqa: E402
     approve_video,
     approve_visuals,
     load_state,
+    reject_video,
+    reject_visuals,
 )
 from src.scripts.review import edit_script_file, review_script_file  # noqa: E402
+from src.storage import JobStore, JobStoreError  # noqa: E402
 from src.video.composer import VideoResult  # noqa: E402
 
 
@@ -449,6 +452,196 @@ class TestPipelineOrchestrator(unittest.TestCase):
             with self.assertRaises(PipelineError):
                 orch.resume(state_path)
             self.assertEqual(load_state(state_path).visual_review["status"], "pending_review")
+
+
+class _FailingJobStore(JobStore):
+    def sync_from_state(self, state, *, state_path=None):
+        raise JobStoreError("simulated sqlite failure")
+
+
+class TestPipelineJobStoreIntegration(unittest.TestCase):
+    def test_orchestrator_and_reviews_sync_isolated_job_store(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            outputs_root = Path(tmp) / "outputs"
+            cfg = PipelineConfig(
+                outputs_root=outputs_root,
+                use_multishot=True,
+                require_visual_review=True,
+                enable_subtitles=False,
+                enable_overlays=False,
+                enable_sfx=False,
+            )
+
+            fail_audio = True
+
+            def fake_audio(script_path, **kwargs):
+                if fail_audio:
+                    raise RuntimeError("tts failure")
+                out = outputs_root / "audio" / "moon_test" / "audio_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                wav = out.parent / "scene_01.wav"
+                wav.write_bytes(b"RIFF")
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "scenes": [{"scene_id": 1, "audio_path": str(wav)}],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            def fake_plan(script_path, audio_manifest_path, **kwargs):
+                out = outputs_root / "images" / "moon_test" / "shot_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "shots": [{"shot_id": 1, "scene_id": 1, "duration": 3.0}],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            def fake_shot_images(shot_manifest_path, **kwargs):
+                out = outputs_root / "images" / "moon_test" / "shot_image_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                img = out.parent / "shot_01.png"
+                img.write_bytes(b"PNG")
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "shots": [
+                                {
+                                    "shot_id": 1,
+                                    "image_path": str(img),
+                                    "needs_replacement": False,
+                                }
+                            ],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            def fake_transcribe(audio_manifest_path, **kwargs):
+                out = outputs_root / "subtitles" / "moon_test" / "transcription_manifest.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(
+                    json.dumps(
+                        {
+                            "script_id": "moon_test",
+                            "needs_review": False,
+                            "mismatched_scenes": [],
+                            "scenes": [],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return {"manifest_path": str(out)}
+
+            orch = PipelineOrchestrator(
+                config=cfg,
+                script_generator=_StubScriptGenerator(outputs_root / "scripts"),  # type: ignore[arg-type]
+                video_composer=_StubVideoComposer(),  # type: ignore[arg-type]
+                audio_mixer=_StubAudioMixer(),  # type: ignore[arg-type]
+                scene_audio_fn=fake_audio,
+                shot_planner_fn=fake_plan,
+                shot_images_fn=fake_shot_images,
+                transcribe_scenes_fn=fake_transcribe,
+            )
+
+            state = orch.start("Moon", ["Tides shrink."], job_id="job_db_sync")
+            state_path = orch.state_path_for("job_db_sync")
+            expected_db = outputs_root / "database" / "jobs.db"
+            self.assertTrue(expected_db.exists())
+
+            store = JobStore(expected_db)
+            row = store.get_job("job_db_sync")
+            self.assertIsNotNone(row)
+            assert row is not None
+            self.assertEqual(row["status"], "pending_script_approval")
+            self.assertEqual(row["state_path"], str(state_path))
+
+            review_script_file(state.script_path, "approved", notes="OK")
+            with self.assertRaises(PipelineError):
+                orch.resume(state_path)
+            failed_row = store.get_job("job_db_sync")
+            assert failed_row is not None
+            self.assertEqual(failed_row["status"], "failed")
+
+            fail_audio = False
+            with self.assertRaises(PipelineError):
+                orch.resume(state_path)
+            visual_row = store.get_job("job_db_sync")
+            assert visual_row is not None
+            self.assertEqual(visual_row["status"], "pending_visual_review")
+
+            reject_visuals(state_path, rejection_reason="Retry shot 1")
+            rejected_visual_row = store.get_job("job_db_sync")
+            assert rejected_visual_row is not None
+            self.assertEqual(rejected_visual_row["status"], "pending_visual_review")
+
+            approve_visuals(state_path, notes="Looks good")
+            final_state = orch.resume(state_path)
+            pending_video_row = store.get_job("job_db_sync")
+            assert pending_video_row is not None
+            self.assertEqual(pending_video_row["status"], "pending_video_review")
+            self.assertEqual(pending_video_row["progress"], 1.0)
+            self.assertEqual(
+                pending_video_row["final_video_path"], final_state.final_video_path
+            )
+
+            reject_video(state_path, rejection_reason="Needs trim")
+            rejected_video_row = store.get_job("job_db_sync")
+            assert rejected_video_row is not None
+            self.assertEqual(rejected_video_row["status"], "rejected")
+
+            approve_video(state_path, notes="Ready")
+            approved_row = store.get_job("job_db_sync")
+            assert approved_row is not None
+            self.assertEqual(approved_row["status"], "approved")
+
+    def test_job_store_failure_logs_warning_without_interrupting_pipeline(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            outputs_root = Path(tmp) / "outputs"
+            cfg = PipelineConfig(outputs_root=outputs_root)
+            failing_store = _FailingJobStore(outputs_root / "database" / "jobs.db")
+            orch = PipelineOrchestrator(
+                config=cfg,
+                script_generator=_StubScriptGenerator(outputs_root / "scripts"),  # type: ignore[arg-type]
+                job_store=failing_store,
+            )
+
+            with self.assertLogs("src.pipeline.orchestrator", level="WARNING") as logs:
+                state = orch.start("Moon", ["Tides shrink."], job_id="job_warn")
+
+            self.assertEqual(state.status, "pending_script_approval")
+            state_path = orch.state_path_for("job_warn")
+            self.assertTrue(state_path.exists())
+            self.assertTrue(any("Failed to sync job 'job_warn'" in msg for msg in logs.output))
+
+            final_video = outputs_root / "videos" / "job_warn" / "final.mp4"
+            final_video.parent.mkdir(parents=True, exist_ok=True)
+            final_video.write_bytes(b"MP4")
+            persisted = load_state(state_path)
+            persisted.final_video_path = str(final_video)
+            state_path.write_text(
+                json.dumps(persisted.to_dict(), indent=2), encoding="utf-8"
+            )
+
+            with self.assertLogs("src.pipeline.orchestrator", level="WARNING") as review_logs:
+                approved = approve_video(state_path, notes="OK", job_store=failing_store)
+
+            self.assertEqual(approved.status, "approved")
+            self.assertEqual(load_state(state_path).status, "approved")
+            self.assertTrue(
+                any("Failed to sync job 'job_warn'" in msg for msg in review_logs.output)
+            )
 
 
 if __name__ == "__main__":

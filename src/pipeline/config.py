@@ -42,6 +42,7 @@ class PipelineConfig:
         )
     )
     allow_transcription_mismatches: bool = False
+    job_db_path: Path | None = None
 
     def __post_init__(self) -> None:
         if self.enable_music and self.music_path is None and self.sfx_manifest_path is None:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import gc
 import hashlib
 import json
+import logging
 import re
 import time
 from dataclasses import asdict
@@ -20,6 +21,7 @@ from src.overlays.generator import generate_overlays_ass
 from src.pipeline.config import PipelineConfig
 from src.pipeline.state import PipelineState, load_state, save_state, utc_now_iso
 from src.scripts.generator import ScriptGenerator
+from src.storage.job_store import JobStore
 from src.subtitles.caption_generator import generate_captions
 from src.subtitles.scene_transcription import transcribe_scenes
 from src.subtitles.transcriber import WhisperTranscriber
@@ -29,8 +31,39 @@ from src.video.composer import VideoComposer
 from src.visuals.shot_planner import plan_shots
 
 
+logger = logging.getLogger(__name__)
+
+
 class PipelineError(Exception):
     """Raised when pipeline execution, approval gating, or validation fails."""
+
+
+def _default_job_store_for_state_path(state_path: Path) -> JobStore:
+    if state_path.parent.parent.name == "pipeline":
+        db_path = state_path.parent.parent.parent / "database" / "jobs.db"
+    else:
+        db_path = state_path.parent / "jobs.db"
+    return JobStore(db_path)
+
+
+def _persist_and_sync_state(
+    state: PipelineState,
+    state_path: Path,
+    *,
+    job_store: JobStore | None = None,
+) -> Path:
+    saved_path = save_state(state, state_path)
+    store = job_store or _default_job_store_for_state_path(saved_path)
+    try:
+        store.sync_from_state(state, state_path=saved_path)
+    except Exception as exc:
+        logger.warning(
+            "Failed to sync job '%s' to SQLite job store (%s): %s",
+            state.job_id,
+            store.db_path,
+            exc,
+        )
+    return saved_path
 
 
 def _sha256_json(payload: Any) -> str:
@@ -67,7 +100,12 @@ def _validate_manifest_files(manifest_path: Path, path_key: str, list_key: str =
     return all(Path(str(s.get(path_key, ""))).exists() for s in items if isinstance(s, dict))
 
 
-def approve_visuals(state_path: Path | str, *, notes: str = "") -> PipelineState:
+def approve_visuals(
+    state_path: Path | str,
+    *,
+    notes: str = "",
+    job_store: JobStore | None = None,
+) -> PipelineState:
     """Explicitly approve generated shot visuals for a pipeline job."""
     path = Path(state_path)
     state = load_state(path)
@@ -88,7 +126,7 @@ def approve_visuals(state_path: Path | str, *, notes: str = "") -> PipelineState
         "rejection_reason": "",
         "approved_hash": visual_hash,
     }
-    save_state(state, path)
+    _persist_and_sync_state(state, path, job_store=job_store)
     return state
 
 
@@ -97,6 +135,7 @@ def reject_visuals(
     *,
     rejection_reason: str,
     notes: str = "",
+    job_store: JobStore | None = None,
 ) -> PipelineState:
     """Reject generated shot visuals with an explicit reason."""
     if not rejection_reason.strip():
@@ -110,11 +149,16 @@ def reject_visuals(
         "approved_hash": "",
     }
     state.status = "pending_visual_review"
-    save_state(state, path)
+    _persist_and_sync_state(state, path, job_store=job_store)
     return state
 
 
-def approve_video(state_path: Path | str, *, notes: str = "") -> PipelineState:
+def approve_video(
+    state_path: Path | str,
+    *,
+    notes: str = "",
+    job_store: JobStore | None = None,
+) -> PipelineState:
     """Explicitly approve the final rendered video (never auto-publishes)."""
     path = Path(state_path)
     state = load_state(path)
@@ -127,7 +171,7 @@ def approve_video(state_path: Path | str, *, notes: str = "") -> PipelineState:
         "approved_hash": _sha256_json(state.final_video_path),
     }
     state.status = "approved"
-    save_state(state, path)
+    _persist_and_sync_state(state, path, job_store=job_store)
     return state
 
 
@@ -136,6 +180,7 @@ def reject_video(
     *,
     rejection_reason: str,
     notes: str = "",
+    job_store: JobStore | None = None,
 ) -> PipelineState:
     """Reject the final rendered video with an explicit reason."""
     if not rejection_reason.strip():
@@ -149,7 +194,7 @@ def reject_video(
         "approved_hash": "",
     }
     state.status = "rejected"
-    save_state(state, path)
+    _persist_and_sync_state(state, path, job_store=job_store)
     return state
 
 
@@ -173,6 +218,7 @@ class PipelineOrchestrator:
         transcribe_scenes_fn: Callable[..., dict[str, Any]] = transcribe_scenes,
         generate_captions_fn: Callable[..., dict[str, Any]] = generate_captions,
         generate_overlays_fn: Callable[..., dict[str, Any]] = generate_overlays_ass,
+        job_store: JobStore | None = None,
     ) -> None:
         self.config = config or PipelineConfig()
         self.script_generator = script_generator
@@ -188,6 +234,12 @@ class PipelineOrchestrator:
         self._transcribe_scenes_fn = transcribe_scenes_fn
         self._generate_captions_fn = generate_captions_fn
         self._generate_overlays_fn = generate_overlays_fn
+        self.job_store = job_store or JobStore(
+            self.config.job_db_path or (self.config.outputs_root / "database" / "jobs.db")
+        )
+
+    def _save_and_sync(self, state: PipelineState, state_path: Path) -> Path:
+        return _persist_and_sync_state(state, state_path, job_store=self.job_store)
 
     def state_path_for(self, job_id: str) -> Path:
         """Return the canonical pipeline_state.json path for a job_id."""
@@ -230,7 +282,7 @@ class PipelineOrchestrator:
                     "updated_at": utc_now_iso(),
                 }
             )
-            save_state(state, state_path)
+            self._save_and_sync(state, state_path)
             raise PipelineError(f"Script generation failed: {exc}") from exc
 
         if saved_path is None:
@@ -250,7 +302,7 @@ class PipelineOrchestrator:
                 "updated_at": utc_now_iso(),
             }
         )
-        save_state(state, state_path)
+        self._save_and_sync(state, state_path)
         _release_vram_and_ram()
         return state
 
@@ -276,12 +328,12 @@ class PipelineOrchestrator:
 
         if record.get("status") == "completed" and record.get("input_hash") != input_hash:
             state.invalidate_from(stage_name)
-            save_state(state, state_path)
+            self._save_and_sync(state, state_path)
 
         record["status"] = "running"
         record["error"] = ""
         record["updated_at"] = utc_now_iso()
-        save_state(state, state_path)
+        self._save_and_sync(state, state_path)
 
         start_t = time.perf_counter()
         try:
@@ -292,7 +344,7 @@ class PipelineOrchestrator:
             record["error"] = str(exc)
             record["updated_at"] = utc_now_iso()
             state.status = "failed"
-            save_state(state, state_path)
+            self._save_and_sync(state, state_path)
             raise PipelineError(f"Stage '{stage_name}' failed: {exc}") from exc
 
         record["status"] = "completed"
@@ -301,7 +353,7 @@ class PipelineOrchestrator:
         record["input_hash"] = input_hash
         record["output_path"] = str(output_path)
         record["updated_at"] = utc_now_iso()
-        save_state(state, state_path)
+        self._save_and_sync(state, state_path)
         return output_path
 
     def resume(self, state_path: Path | str) -> PipelineState:
@@ -319,13 +371,13 @@ class PipelineOrchestrator:
         review_status = (script_data.get("review") or {}).get("status")
         if review_status != "approved":
             state.status = "pending_script_approval"
-            save_state(state, resolved_state_path)
+            self._save_and_sync(state, resolved_state_path)
             raise PipelineError(
                 f"Script {script_path.name} is not approved (review.status={review_status!r})"
             )
 
         state.status = "running"
-        save_state(state, resolved_state_path)
+        self._save_and_sync(state, resolved_state_path)
         script_id = script_path.stem
 
         # 1. Audio generation
@@ -414,7 +466,7 @@ class PipelineOrchestrator:
                 state.visual_review["status"] = "pending_review"
                 state.visual_review["approved_hash"] = ""
                 state.status = "pending_visual_review"
-                save_state(state, resolved_state_path)
+                self._save_and_sync(state, resolved_state_path)
                 raise PipelineError(
                     f"Shots {flagged} are marked needs_replacement; replace and approve visuals before continuing"
                 )
@@ -432,7 +484,7 @@ class PipelineOrchestrator:
                         state.visual_review["status"] = "pending_review"
                         state.visual_review["approved_hash"] = ""
                     state.status = "pending_visual_review"
-                    save_state(state, resolved_state_path)
+                    self._save_and_sync(state, resolved_state_path)
                     raise PipelineError(
                         "Visual review approval required before continuing pipeline"
                     )
@@ -492,7 +544,7 @@ class PipelineOrchestrator:
             msg = f"Unresolved transcription mismatches in scenes {mismatched}; human review required"
             state.status = "paused_for_review"
             state.stages["transcription"]["error"] = msg
-            save_state(state, resolved_state_path)
+            self._save_and_sync(state, resolved_state_path)
             raise PipelineError(msg)
 
         # 4. Captions
@@ -522,7 +574,7 @@ class PipelineOrchestrator:
         else:
             state.stages["captions"]["status"] = "completed"
             state.stages["captions"]["updated_at"] = utc_now_iso()
-            save_state(state, resolved_state_path)
+            self._save_and_sync(state, resolved_state_path)
 
         # 5. Scientific overlays (optional)
         overlays_path: Path | None = None
@@ -548,7 +600,7 @@ class PipelineOrchestrator:
         else:
             state.stages["overlays"]["status"] = "completed"
             state.stages["overlays"]["updated_at"] = utc_now_iso()
-            save_state(state, resolved_state_path)
+            self._save_and_sync(state, resolved_state_path)
 
         # 6. Video composition
         video_hash = _sha256_json(
@@ -652,5 +704,5 @@ class PipelineOrchestrator:
             "approved_hash": "",
         }
         state.status = "pending_video_review"
-        save_state(state, resolved_state_path)
+        self._save_and_sync(state, resolved_state_path)
         return state
