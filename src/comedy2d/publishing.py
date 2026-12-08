@@ -33,7 +33,7 @@ def next_episode(rows):
     return None
 
 
-def upload_next(package, output, *, number, confirmed, made_for_kids, synthetic, uploader=None):
+def upload_next(package, output, *, number, confirmed, made_for_kids, synthetic, uploader=None, expected=None):
     if confirmed is not True or type(made_for_kids) is not bool or type(synthetic) is not bool:
         raise ValueError('Explicit upload confirmation and audience disclosures required')
     output = Path(output)
@@ -48,6 +48,8 @@ def upload_next(package, output, *, number, confirmed, made_for_kids, synthetic,
         if approval.get('decision') != 'approved' or approval.get('video_sha256') != sha or approval.get('package_sha256') != parse_package(Path(package).read_bytes())[1]:
             raise ValueError('Approval changed; review again')
         metadata = approval['metadata']
+        if expected is not None and (expected['sha'] != sha or expected['metadata'] != metadata):
+            raise ValueError('Scheduled authorization changed')
         validate_metadata(metadata)
         title, description, tags = _validate_metadata(**metadata, upload_confirmed=True, self_declared_made_for_kids=made_for_kids, privacy_status='private')
         for prior in output.glob('*/episode_*.upload.json'):

@@ -121,3 +121,33 @@ def render_series_studio():
                         st.success(f"Uploaded: {result['video_url']}")
     except Exception:
         st.error('Publishing could not continue. Check local upload records and YouTube Studio before retrying.')
+    st.divider()
+    st.subheader('Private upload schedule')
+    st.caption('Runs while this Series Studio page and selected season remain open. No public release is scheduled.')
+    from .scheduler import authorize, load, pause, tick
+    try:
+        plan = load(package, OUTPUT)
+        if plan:
+            st.write('Schedule: ' + plan['status'])
+            if plan['status'] == 'active':
+                if st.button('Pause scheduled uploads'):
+                    pause(package, OUTPUT)
+                    st.rerun(scope='fragment')
+                st.caption(f"Next due in {max(0, int(plan['due']-time.time()))} seconds")
+                if not busy and not locked:
+                    tick(package, OUTPUT)
+            elif plan.get('error'):
+                st.warning(plan['error'])
+        if not plan or plan['status'] != 'active':
+            with st.form(f'schedule_{series.series_id}'):
+                minutes = st.number_input('Minutes between private uploads', min_value=1, max_value=10080, value=1440, step=1)
+                kids = st.radio('All remaining episodes made for kids?', ['Choose','Yes','No'])
+                synthetic = st.radio('All remaining episodes require synthetic content disclosure?', ['Choose','Yes','No'])
+                confirmed = st.checkbox('I authorize all remaining approved episodes for private upload with these disclosures and this interval; first upload is due immediately.')
+                if st.form_submit_button('Authorize schedule / resume', disabled=busy or locked):
+                    if 'Choose' in (kids,synthetic):
+                        raise ValueError('Select both disclosures')
+                    authorize(package,OUTPUT,confirmed=confirmed,kids=kids=='Yes',synthetic=synthetic=='Yes',interval=int(minutes)*60)
+                    st.rerun(scope='fragment')
+    except Exception:
+        st.error('Schedule could not continue. Check approvals, locks and upload records.')
