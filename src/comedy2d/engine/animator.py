@@ -82,6 +82,10 @@ def evaluate_poses(beat: BeatSpec, progress: float, *, mouth_open: float = 0.0) 
             if action.character != actor.character or not action.start <= progress <= action.end:
                 continue
             local = (progress-action.start)/(action.end-action.start)
+            # Optional eased timing keeps velocity continuous at action boundaries.
+            smooth = beat.smooth_motion
+            local = local + smooth * (local*local*(3-2*local)-local)
+            local = max(0., min(1., local))
             if action.action in GESTURES and 0 < local < 1 and action.intensity > 0:
                 gesture = (action.action, min(1., local*5, (1-local)*5)*action.intensity, local)
             x,y,u,v,r = motion_offset(action.action, local, action.intensity)
