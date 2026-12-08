@@ -20,7 +20,7 @@ def launch(package, root, output, cache):
         (root / 'cancel').unlink(missing_ok=True)
         save(root / 'status.json', {'status': 'starting', 'package': str(Path(package).resolve()), 'started': time.time()})
         with (root / 'worker.log').open('w', encoding='utf-8') as log:
-            subprocess.Popen([sys.executable, '-m', 'src.comedy2d.worker', str(Path(package).resolve()), str(root), str(Path(output).resolve()), str(Path(cache).resolve())], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS) if os.name == 'nt' else 0, start_new_session=os.name != 'nt')
+            subprocess.Popen([sys.executable, '-m', 'src.comedy2d.worker', str(Path(package).resolve()), str(root), str(Path(output).resolve()), str(Path(cache).resolve())], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW) if os.name == 'nt' else 0, start_new_session=os.name != 'nt')
     except BaseException:
         lock.unlink(missing_ok=True)
         raise

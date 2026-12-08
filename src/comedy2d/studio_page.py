@@ -4,6 +4,7 @@ import streamlit as st
 from .studio import import_package, inspect_production
 from .worker import launch, status, cancel
 import time
+from .approval import review
 
 REGISTRY = Path('outputs/series_packages')
 OUTPUT = Path('outputs/series')
@@ -70,5 +71,29 @@ def render_series_studio():
     ready = [r for r in rows if r['status'] == 'completed']
     if ready:
         selected = st.selectbox('Preview verified episode', ready, format_func=lambda r: f"{r['number']:03d} — {r['title']}")
-        st.video(str(selected['path']))
-    st.caption('Publishing is not enabled on this page. Completed renders are not upload approvals.')
+        left, right = st.columns([1, 2])
+        with left:
+            st.video(str(selected['path']), width=300)
+        with right:
+            number = selected['number']
+            key = f"{series.series_id}_{number}"
+            record = review(package, OUTPUT, number)
+            st.write(f"Review status: {record['decision']}")
+            with st.form(f'review_{key}'):
+                title = st.text_input('YouTube title', record['metadata']['title'], key=f'title_{key}')
+                description = st.text_area('Description', record['metadata']['description'], key=f'desc_{key}')
+                tags = st.text_input('Tags (comma separated)', ', '.join(record['metadata']['tags']), key=f'tags_{key}')
+                checked = st.checkbox('I reviewed this video and its metadata', key=f'checked_{key}')
+                a,b,c = st.columns(3)
+                approve = a.form_submit_button('Approve', disabled=locked or busy)
+                reject = b.form_submit_button('Reject', disabled=locked or busy)
+                draft = c.form_submit_button('Save draft', disabled=locked or busy)
+                if approve or reject or draft:
+                    try:
+                        if approve and not checked:
+                            raise ValueError('Confirm review first')
+                        review(package, OUTPUT, number, {'title':title,'description':description,'tags':[t.strip() for t in tags.split(',') if t.strip()]}, 'approved' if approve else 'rejected' if reject else 'pending')
+                        st.success('Review saved')
+                    except Exception as exc:
+                        st.error(str(exc))
+    st.caption('Publishing is not enabled on this page. Reviews are local only; no upload is performed.')
