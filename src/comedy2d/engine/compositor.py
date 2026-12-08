@@ -62,7 +62,7 @@ class FrameCompositor:
         for p in poses:
             draw_character(surface, character=p.character, x=p.x*1080, y=p.y*1920,
                            scale=p.scale, expression=p.expression, squash=p.squash,
-                           angle_deg=p.angle_deg, mouth_open=p.mouth_open, t=seconds)
+                           angle_deg=p.angle_deg, mouth_open=p.mouth_open, t=seconds, limbs=p.limbs)
         for p in props:
             if p.attached_to: prop(p)
         surface = apply_camera(surface, evaluate_camera(beat.camera, poses, t))

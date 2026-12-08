@@ -20,6 +20,7 @@ def _draw_character(
     mouth_open: float,
     t: float,
     font_badge: pygame.font.Font,
+    limbs=(0.,0.,0.,0.),
 ) -> None:
     sx, sy = scale * squash[0], scale * squash[1]
     body_h = int(235 * sy)
@@ -38,9 +39,14 @@ def _draw_character(
     foot_y = y + int(130 * sy)
     lw = max(7, int(13 * sx))
     for side in (-1, 1):
-        fx = x + side * leg_spread
-        pygame.draw.line(surf, OUTLINE, (x + side * 18, hip_y), (fx, foot_y), lw)
-        shoe = pygame.Rect(fx - int(24 * sx), foot_y - int(10 * sy), int(48 * sx), int(24 * sy))
+        stride = limbs[2 if side == -1 else 3]
+        fx = x + side * leg_spread + int(stride*sx)
+        fy = foot_y - int(abs(stride)*.55*sy)
+        hip = (x + side * int(18*sx), hip_y)
+        knee = ((hip[0]+fx)//2 + int(stride*.35*sx), (hip_y+fy)//2)
+        pygame.draw.lines(surf, OUTLINE, False, (hip,knee,(fx,fy)), lw)
+        pygame.draw.circle(surf, OUTLINE, knee, lw//2)
+        shoe = pygame.Rect(fx - int(24 * sx), fy - int(10 * sy), int(48 * sx), int(24 * sy))
         pygame.draw.rect(surf, (220, 50, 65) if kind == "Bro" else (65, 75, 95), shoe, border_radius=10)
         pygame.draw.rect(surf, OUTLINE, shoe, 5, border_radius=10)
 
@@ -72,7 +78,12 @@ def _draw_character(
         arm_r = (x + int(96 * sx), arm_y + int((72 - wave * 0.4) * sy))
 
     for ax_sign, end_pt in ((-1, arm_l), (1, arm_r)):
-        pygame.draw.line(surf, OUTLINE, (x + ax_sign * int(44 * sx), arm_y), end_pt, lw)
+        offset = limbs[0 if ax_sign == -1 else 1]
+        end_pt = (end_pt[0], end_pt[1]+int(offset*sy))
+        shoulder = (x + ax_sign * int(44*sx), arm_y)
+        elbow = ((shoulder[0]+end_pt[0])//2 + ax_sign*int(20*sx), (shoulder[1]+end_pt[1])//2+int(18*sy))
+        pygame.draw.lines(surf, OUTLINE, False, (shoulder,elbow,end_pt), lw)
+        pygame.draw.circle(surf, OUTLINE, elbow, lw//2)
         hr = max(12, int(22 * sx))
         pygame.draw.circle(surf, skin_color, end_pt, hr)
         pygame.draw.circle(surf, OUTLINE, end_pt, hr, max(4, int(6 * sx)))
@@ -157,6 +168,7 @@ def _draw_demon(
     mouth_open: float,
     t: float,
     bunny_ears: bool = False,
+    limbs=(0.,0.,0.,0.),
 ) -> None:
     """Draw original horned sleep-paralysis demon with menacing vs terrified poses."""
     bob = math.sin(t * 7.0) * 14
@@ -179,7 +191,9 @@ def _draw_demon(
     for side in (-1, 1):
         ax0, ay0 = x + side * int(75 * scale), cy - int(210 * scale)
         ax1, ay1 = x + side * int(155 * scale), cy - int((210 - arm_lift) * scale)
-        pygame.draw.line(surf, (44, 18, 56), (ax0, ay0), (ax1, ay1), max(8, int(16 * scale)))
+        ay1 += int(limbs[0 if side == -1 else 1]*scale)
+        elbow = ((ax0+ax1)//2+side*int(18*scale),(ay0+ay1)//2+int(20*scale))
+        pygame.draw.lines(surf, (44,18,56), False, ((ax0,ay0),elbow,(ax1,ay1)), max(8,int(16*scale)))
         pygame.draw.circle(surf, (195, 45, 78), (ax1, ay1), max(10, int(18 * scale)))
 
     # Head + curved horns
@@ -232,7 +246,7 @@ def _draw_demon(
 
 CHARACTER_REGISTRY = MappingProxyType({"Bro": _draw_character, "Dude": _draw_character, "Demon": _draw_demon})
 
-def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle_deg=0.0, expression="deadpan", mouth_open=0.0, t=0.0, bunny_ears=False, font_badge=None):
+def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle_deg=0.0, expression="deadpan", mouth_open=0.0, t=0.0, bunny_ears=False, font_badge=None, limbs=(0.,0.,0.,0.)):
     """Draw at a pixel anchor; preserve the original artwork's anchor convention.
 
     Demon squash is applied to its sprite; human squash uses original geometry.
@@ -245,18 +259,20 @@ def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle
         raise ValueError("Invalid character transform")
     if bunny_ears and character != "Demon":
         raise ValueError("Bunny ears currently supported only for Demon")
+    if len(limbs) != 4 or not all(math.isfinite(v) and abs(v)<=100 for v in limbs):
+        raise ValueError("Invalid limb offsets")
     # Symmetric transparent canvas keeps rotation centered on the anchor.
     radius = math.ceil(700 * scale * max(1, *squash) + 80)
     sprite = pygame.Surface((2*radius, 2*radius), pygame.SRCALPHA)
     if character == "Demon":
-        _draw_demon(sprite,x=radius,y=radius,scale=scale,mood=expression,mouth_open=mouth_open,t=t,bunny_ears=bunny_ears)
+        _draw_demon(sprite,x=radius,y=radius,scale=scale,mood=expression,mouth_open=mouth_open,t=t,bunny_ears=bunny_ears,limbs=limbs)
         if squash != (1.0,1.0):
             sprite = pygame.transform.scale(sprite,(round(sprite.get_width()*squash[0]),round(sprite.get_height()*squash[1])))
     else:
         if font_badge is None:
             if not pygame.font.get_init(): pygame.font.init()
             font_badge = pygame.font.Font(None, max(12,round(44*scale)))
-        _draw_character(sprite,kind=character,x=radius,y=radius,scale=scale,squash=squash,expression=expression,mouth_open=mouth_open,t=t,font_badge=font_badge)
+        _draw_character(sprite,kind=character,x=radius,y=radius,scale=scale,squash=squash,expression=expression,mouth_open=mouth_open,t=t,font_badge=font_badge,limbs=limbs)
     if angle_deg: sprite = pygame.transform.rotate(sprite,angle_deg)
     rect = sprite.get_rect(center=(round(x),round(y)))
     return dest.blit(sprite,rect)

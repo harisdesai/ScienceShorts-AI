@@ -13,6 +13,7 @@ class MotionPose:
     squash: tuple[float, float]
     angle_deg: float
     mouth_open: float
+    limbs: tuple[float, float, float, float] = (0., 0., 0., 0.)
 
 
 def motion_offset(action: str, progress: float, intensity: float):
@@ -40,6 +41,22 @@ def motion_offset(action: str, progress: float, intensity: float):
     return tuple(v*a for v in values)
 
 
+def limb_motion(action, progress, intensity):
+    """Offsets in reference pixels: left/right hands, left/right feet."""
+    if action not in ACTIONS or not 0 <= progress <= 1 or not 0 <= intensity <= 1:
+        raise ValueError('Invalid limb motion')
+    if progress in (0, 1): return (0.,)*4
+    e = math.sin(math.pi*progress)*intensity
+    w = math.sin(8*math.pi*progress)*e
+    if action in ('run','chase'): return (65*w,-65*w,70*w,-70*w)
+    if action == 'talk': return (-35*e, -65*e+20*w,0,0)
+    if action in ('jump','bounce'): return (-70*e,-70*e,-55*e,-55*e)
+    if action in ('fall','recoil'): return (-85*e,-85*e,35*e,-35*e)
+    if action == 'shiver': return (12*w,-12*w,8*w,-8*w)
+    if action == 'sleep': return (30*e,30*e,0,0)
+    return (0.,)*4
+
+
 def evaluate_poses(beat: BeatSpec, progress: float, *, mouth_open: float = 0.0) -> tuple[MotionPose, ...]:
     """Evaluate a validated beat. Coordinates remain normalized until rendering."""
     if not 0 <= progress <= 1 or not 0 <= mouth_open <= 1:
@@ -47,15 +64,18 @@ def evaluate_poses(beat: BeatSpec, progress: float, *, mouth_open: float = 0.0) 
     result = []
     for actor in beat.actors:
         dx = dy = sx = sy = angle = 0.
+        limbs = [0.]*4
         for action in beat.actions:
             if action.character != actor.character or not action.start <= progress <= action.end:
                 continue
             local = (progress-action.start)/(action.end-action.start)
             x,y,u,v,r = motion_offset(action.action, local, action.intensity)
             dx += x; dy += y; sx += u; sy += v; angle += r
+            limbs = [v+d for v,d in zip(limbs, limb_motion(action.action,local,action.intensity))]
         clamp = lambda v,lo,hi: max(lo,min(hi,v))
         result.append(MotionPose(actor.character, actor.expression,
             clamp(actor.x+dx,0,1), clamp(actor.y+dy,0,1), actor.scale,
             (clamp(1+sx,.5,1.5),clamp(1+sy,.5,1.5)), angle,
-            mouth_open if actor.character == beat.dialogue.speaker else 0.))
+            mouth_open if actor.character == beat.dialogue.speaker else 0.,
+            tuple(clamp(v,-100,100) for v in limbs)))
     return tuple(result)
