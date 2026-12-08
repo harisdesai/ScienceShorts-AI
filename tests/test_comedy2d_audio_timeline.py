@@ -41,7 +41,7 @@ class AudioTests(unittest.TestCase):
             changed = list(args); changed[i] = v
             self.assertNotEqual(base, cache_path('.', *changed))
     def test_duration_bounds(self):
-        for seconds in (1, 10):
+        for seconds in (.2, 21):
             with self.subTest(seconds=seconds), tempfile.TemporaryDirectory() as d:
                 fake = FakeTTS(seconds)
                 with self.assertRaises(AudioTimelineError):
@@ -55,3 +55,11 @@ class AudioTests(unittest.TestCase):
             result.lines[0].audio_path.write_bytes(b'broken')
             synthesize_timeline(episode, Path(d), tts_factory=lambda: fake)
             self.assertEqual(fake.calls, 2)
+
+    def test_flexible_duration(self):
+        for seconds in (1, 10, 19):
+            with self.subTest(seconds=seconds), tempfile.TemporaryDirectory() as d:
+                result = synthesize_timeline(validate_episode(fixture()), Path(d), tts_factory=lambda: FakeTTS(seconds))
+                self.assertAlmostEqual(result.total_duration_sec, seconds*3 + .89, places=2)
+                self.assertEqual(result.max_gap_sec, .18)
+

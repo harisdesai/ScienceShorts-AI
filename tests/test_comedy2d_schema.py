@@ -36,4 +36,15 @@ class SchemaTests(unittest.TestCase):
         data['beats'][0]['actions'].append(dict(a, action='fall'))
         with self.assertRaises(EpisodeValidationError): validate_episode(data)
 
+    def test_flexible_beat_count(self):
+        for count in (1, 20, 32):
+            data = fixture()
+            data['beats'] = [copy.deepcopy(data['beats'][0]) for _ in range(count)]
+            self.assertEqual(len(validate_episode(data).beats), count)
+        for count in (0, 33):
+            data = fixture()
+            data['beats'] = [copy.deepcopy(data['beats'][0]) for _ in range(count)]
+            with self.assertRaises(EpisodeValidationError):
+                validate_episode(data)
+
 if __name__ == '__main__': unittest.main()

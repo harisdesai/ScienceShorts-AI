@@ -20,8 +20,8 @@ PROP_STATES = {
     **{p: ('visible', 'hidden') for p in PROPS if p not in ('computer', 'sun_breaker', 'closet_lock')},
 }
 CONTACT_ANCHORS = {"sun_breaker": ("handle",), "phone_sun": ("grip",), "computer": ("center",), "time_machine": ("center",)}
-MIN_DURATION_SEC = 15
-MAX_DURATION_SEC = 25
+MIN_DURATION_SEC = 3
+MAX_DURATION_SEC = 60
 
 class EpisodeValidationError(ValueError):
     """Invalid episode data, with a field path in the message."""
@@ -54,7 +54,7 @@ EPISODE_JSON_SCHEMA = obj(
         contacts=arr(obj(character=enum(CHARACTERS[:2]), prop_id=string(32), hand=enum(("left", "right")), anchor=enum(("handle", "grip", "center")), start=num(0,1), end=num(0,1)), 0, 6),
         camera=obj(mode=enum(CAMERAS), targets=arr(enum(CHARACTERS), 0, 3), intensity=num(0, 1)),
         sfx=arr(obj(name=enum(SFX), at=num(0, 1), volume=num(0, 1)), 0, 8),
-    ), 3, 12),
+    ), 1, 32),
 )
 
 EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["required"].remove("contacts")
