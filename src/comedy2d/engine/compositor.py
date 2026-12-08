@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import math
 from bisect import bisect_right
 from .animator import evaluate_poses
+from .faces import evaluate_face
 from .interactions import resolve_props, hand_targets, prop_anchor
 from .camera import evaluate_camera, apply_camera
 from .captions import caption_at, draw_caption
@@ -60,9 +61,11 @@ class FrameCompositor:
         for p in props:
             if not p.attached_to: prop(p)
         for p in poses:
+            targets = hand_targets(beat,p,props,t)
+            face = evaluate_face(p, poses, beat.dialogue.speaker, seconds, t, targets)
             draw_character(surface, character=p.character, x=p.x*1080, y=p.y*1920,
                            scale=p.scale, expression=p.expression, squash=p.squash,
-                           angle_deg=p.angle_deg, mouth_open=p.mouth_open, t=seconds, limbs=p.limbs, targets=hand_targets(beat,p,props,t))
+                           angle_deg=p.angle_deg, mouth_open=p.mouth_open, t=seconds, limbs=p.limbs, targets=targets, face=face)
         for p in props:
             if p.attached_to: prop(p)
         focus_points = []

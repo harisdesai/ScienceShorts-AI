@@ -5,6 +5,7 @@ from types import MappingProxyType
 import pygame
 from .schema import CHARACTERS, EXPRESSIONS
 from .interactions import solve_arm
+from .faces import FacePose
 
 OUTLINE = (16, 18, 28)
 WHITE = (248, 250, 255)
@@ -23,13 +24,14 @@ def _draw_character(
     font_badge: pygame.font.Font,
     limbs=(0.,0.,0.,0.),
     targets=None,
+    face=FacePose(),
 ) -> None:
     sx, sy = scale * squash[0], scale * squash[1]
     body_h = int(235 * sy)
     head_r = int(128 * sx)
     head_ry = int(124 * sy)
     head_cx = x
-    head_cy = y - body_h - int(head_ry * 0.76)
+    head_cy = y - body_h - int(head_ry * 0.76) + round(face.nod*sy)
 
     shirt_color = (35, 205, 250) if kind == "Bro" else (255, 175, 40)
     shirt_shadow = (22, 160, 205) if kind == "Bro" else (215, 135, 25)
@@ -133,6 +135,9 @@ def _draw_character(
     eye_r = int((34 if expression in ("panic", "startup", "zero_files") else 28) * sx)
     for side in (-1, 1):
         ex = head_cx + side * eye_dx
+        if face.openness < .35 and expression != "zero_files":
+            pygame.draw.line(surf, OUTLINE, (ex-eye_r,eye_y),(ex+eye_r,eye_y),max(4,int(6*sx)))
+            continue
         pygame.draw.circle(surf, WHITE, (ex, eye_y), eye_r)
         pygame.draw.circle(surf, OUTLINE, (ex, eye_y), eye_r, max(4, int(6 * sx)))
         if kind == "Bro" and expression == "zero_files":
@@ -141,14 +146,16 @@ def _draw_character(
         else:
             p_r = max(5, int((8 if expression == "panic" else 12) * sx))
             px = ex + int(math.sin(t * 18) * 6) if expression == "startup" else ex
-            pygame.draw.circle(surf, OUTLINE, (px, eye_y), p_r)
-            pygame.draw.circle(surf, WHITE, (px - 4, eye_y - 4), max(2, p_r // 3))
+            px += round(face.gaze_x * 9*sx)
+            py = eye_y + round(face.gaze_y * 7*sx)
+            pygame.draw.circle(surf, OUTLINE, (px, py), p_r)
+            pygame.draw.circle(surf, WHITE, (px - 4, py - 4), max(2, p_r // 3))
 
     if kind == "Dude":
         pygame.draw.line(surf, OUTLINE, (head_cx - 16, eye_y), (head_cx + 16, eye_y), max(5, int(8 * sx)))
 
     # Eyebrows
-    brow_y = eye_y - eye_r - int(14 * sy)
+    brow_y = eye_y - eye_r - int((14+12*face.brow) * sy)
     for side in (-1, 1):
         bx = head_cx + side * eye_dx
         tilt = (-16 if expression == "panic" else (10 if expression == "deadpan" else -6)) * side
@@ -180,6 +187,7 @@ def _draw_demon(
     t: float,
     bunny_ears: bool = False,
     limbs=(0.,0.,0.,0.),
+    face=FacePose(),
 ) -> None:
     """Draw original horned sleep-paralysis demon with menacing vs terrified poses."""
     bob = math.sin(t * 7.0) * 14
@@ -208,7 +216,7 @@ def _draw_demon(
         pygame.draw.circle(surf, (195, 45, 78), (ax1, ay1), max(10, int(18 * scale)))
 
     # Head + curved horns
-    hx, hy = x, cy - int(355 * scale)
+    hx, hy = x, cy - int(355 * scale) + round(face.nod*scale)
     hr = int(115 * scale)
     for side in (-1, 1):
         horn = [
@@ -232,14 +240,19 @@ def _draw_demon(
     eye_y = hy - int(10 * scale)
     for side in (-1, 1):
         ex = hx + side * int(44 * scale)
+        if face.openness < .35:
+            pygame.draw.line(surf, (255,45,65), (ex-int(25*scale),eye_y),(ex+int(25*scale),eye_y),max(3,int(6*scale)))
+            continue
+        px = ex + round(face.gaze_x*9*scale)
+        py = eye_y + round(face.gaze_y*7*scale)
         if mood == "scary":
             pygame.draw.circle(surf, (255, 45, 65), (ex, eye_y), int(26 * scale))
-            pygame.draw.circle(surf, (255, 235, 80), (ex, eye_y), int(10 * scale))
+            pygame.draw.circle(surf, (255, 235, 80), (px, py), int(10 * scale))
             pygame.draw.line(surf, OUTLINE, (ex - 26, eye_y - 24 * side), (ex + 26, eye_y + 12 * side), 8)
         else:
             pygame.draw.circle(surf, WHITE, (ex, eye_y), int(34 * scale))
             pygame.draw.circle(surf, OUTLINE, (ex, eye_y), int(34 * scale), 6)
-            pygame.draw.circle(surf, OUTLINE, (ex, eye_y), int(8 * scale))
+            pygame.draw.circle(surf, OUTLINE, (px, py), int(8 * scale))
             pygame.draw.line(surf, OUTLINE, (ex - 26, eye_y - 34 + 12 * side), (ex + 26, eye_y - 34 - 12 * side), 7)
 
     # Sweat drop when terrified
@@ -257,7 +270,7 @@ def _draw_demon(
 
 CHARACTER_REGISTRY = MappingProxyType({"Bro": _draw_character, "Dude": _draw_character, "Demon": _draw_demon})
 
-def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle_deg=0.0, expression="deadpan", mouth_open=0.0, t=0.0, bunny_ears=False, font_badge=None, limbs=(0.,0.,0.,0.), targets=None):
+def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle_deg=0.0, expression="deadpan", mouth_open=0.0, t=0.0, bunny_ears=False, font_badge=None, limbs=(0.,0.,0.,0.), targets=None, face=FacePose()):
     """Draw at a pixel anchor; preserve the original artwork's anchor convention.
 
     Demon squash is applied to its sprite; human squash uses original geometry.
@@ -276,14 +289,14 @@ def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle
     radius = math.ceil(700 * scale * max(1, *squash) + 80)
     sprite = pygame.Surface((2*radius, 2*radius), pygame.SRCALPHA)
     if character == "Demon":
-        _draw_demon(sprite,x=radius,y=radius,scale=scale,mood=expression,mouth_open=mouth_open,t=t,bunny_ears=bunny_ears,limbs=limbs)
+        _draw_demon(sprite,x=radius,y=radius,scale=scale,mood=expression,mouth_open=mouth_open,t=t,bunny_ears=bunny_ears,limbs=limbs,face=face)
         if squash != (1.0,1.0):
             sprite = pygame.transform.scale(sprite,(round(sprite.get_width()*squash[0]),round(sprite.get_height()*squash[1])))
     else:
         if font_badge is None:
             if not pygame.font.get_init(): pygame.font.init()
             font_badge = pygame.font.Font(None, max(12,round(44*scale)))
-        _draw_character(sprite,kind=character,x=radius,y=radius,scale=scale,squash=squash,expression=expression,mouth_open=mouth_open,t=t,font_badge=font_badge,limbs=limbs,targets=targets)
+        _draw_character(sprite,kind=character,x=radius,y=radius,scale=scale,squash=squash,expression=expression,mouth_open=mouth_open,t=t,font_badge=font_badge,limbs=limbs,targets=targets,face=face)
     if angle_deg: sprite = pygame.transform.rotate(sprite,angle_deg)
     rect = sprite.get_rect(center=(round(x),round(y)))
     return dest.blit(sprite,rect)
