@@ -119,6 +119,7 @@ from src.youtube.uploader import _sha256_file
 PAGES: tuple[str, ...] = (
     "Overview",
     "Create Video",
+    "Series Studio",
     "Evidence Review",
     "Script Review",
     "Visual Review",
@@ -201,7 +202,7 @@ REVIEW_ROUTE_BY_STATUS: dict[str, tuple[str, str]] = {
 }
 
 NAV_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Production", ("Overview", "Create Video")),
+    ("Production", ("Overview", "Create Video", "Series Studio")),
     (
         "Review",
         (
@@ -4967,6 +4968,9 @@ def main() -> None:
     if selected_page == "Overview":
         jobs, db_error = _load_jobs(store)
         _render_overview(jobs, db_error)
+    elif selected_page == "Series Studio":
+        from src.comedy2d.studio_page import render_series_studio
+        render_series_studio()
     elif selected_page == "Create Video":
         _render_create_video(store)
     elif selected_page == "Evidence Review":
