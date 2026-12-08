@@ -16,7 +16,7 @@ class CameraFrame:
 
 
 def evaluate_camera(spec: CameraSpec, poses: tuple[MotionPose, ...], progress: float,
-                    *, width=1080, height=1920) -> CameraFrame:
+                    *, width=1080, height=1920, focus_points=()) -> CameraFrame:
     """Compute a bounded viewport. Apply to the composed world, before captions.
 
     Closeups prioritize faces; two-shots fit conservative full-body bounds.
@@ -42,12 +42,17 @@ def evaluate_camera(spec: CameraSpec, poses: tuple[MotionPose, ...], progress: f
             theta=math.radians(p.angle_deg)
             corners=[(p.x*width+u*math.cos(theta)+v*math.sin(theta),p.y*height-u*math.sin(theta)+v*math.cos(theta)) for u in (-190*sx,190*sx) for v in (top*sy,bottom*sy)]
             bounds.extend(corners)
+        # Include interaction anchors in group and zoom framing, not face closeups.
+        if spec.mode in ('two_shot', 'zoom'):
+            for px, py in focus_points:
+                if math.isfinite(px) and math.isfinite(py):
+                    bounds.extend(((px-60,py-60),(px+60,py+60)))
         l=min(v[0] for v in bounds); r=max(v[0] for v in bounds)
         t=min(v[1] for v in bounds); b=max(v[1] for v in bounds)
         fit=max(1.,min(width/max(1.,(r-l)*1.18),height/max(1.,(b-t)*1.18),2.6))
         strength=a if spec.mode in ('closeup','two_shot') else a*math.sin(math.pi*progress) if spec.mode=='zoom' else 0.
         z=1+(fit-1)*strength
-        x=(l+r)/2; y=(t+b)/2
+        x=(l+r)/2; y=(t+b)/2 + height*.06/z
     if spec.mode=='shake':
         envelope=math.sin(math.pi*progress)
         z=1+.08*a*envelope

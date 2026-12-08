@@ -82,6 +82,14 @@ def _draw_bedroom(surf: pygame.Surface, clock_font: pygame.font.Font, t: float) 
 
 def _room(surf, font, t):
     surf.fill((20, 44, 88))
+    for y in range(0, 1340, 40):
+        pygame.draw.rect(surf, (20+y//100, 36+y//80, 68+y//55), (0,y,WIDTH,40))
+    for x in (40, 760):
+        pygame.draw.rect(surf, (14,27,48), (x,230,280,620), border_radius=18)
+        for y in range(270,800,90):
+            pygame.draw.rect(surf, (45,70,100), (x+20,y,240,65), border_radius=8)
+            pygame.draw.circle(surf,(70,210,190),(x+45,y+32),7)
+    pygame.draw.rect(surf,(45,63,91),(0,1080,WIDTH,24))
     pygame.draw.rect(surf, (18, 22, 34), (0, 1340, WIDTH, 580))
     pygame.draw.line(surf, (70, 225, 255), (0, 1340), (WIDTH, 1340), 7)
 
@@ -97,8 +105,12 @@ def _park_day(surf, font, t):
     pygame.draw.line(surf, OUTLINE, (0, 1320), (WIDTH, 1320), 7)
 
 def _park_dark(surf, font, t):
-    surf.fill((8, 10, 22))
-    pygame.draw.rect(surf, (14, 18, 34), (0, 1320, WIDTH, 600))
+    surf.fill((24, 34, 62))
+    for x,y in ((90,190),(260,360),(510,140),(720,320),(980,110)):
+        pygame.draw.circle(surf,(155,174,205),(x,y),4)
+    pygame.draw.ellipse(surf,(36,57,83),(-140,1140,760,380))
+    pygame.draw.ellipse(surf,(31,49,76),(420,1170,820,360))
+    pygame.draw.rect(surf, (38, 55, 75), (0, 1320, WIDTH, 600))
     pygame.draw.line(surf, OUTLINE, (0, 1320), (WIDTH, 1320), 7)
 
 def _era(surf, font, t):
