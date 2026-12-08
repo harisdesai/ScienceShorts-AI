@@ -125,6 +125,62 @@ def _era_floor(surf):
     pygame.draw.rect(surf, (18, 22, 34), (0, 1340, WIDTH, 580))
     pygame.draw.line(surf, (70, 225, 255), (0, 1340), (WIDTH, 1340), 7)
 
+
+def _depth_details(surf, name, t):
+    d = pygame.draw
+    if name in ('park_day', 'park_dark'):
+        night = name == 'park_dark'
+        far = (43, 68, 91) if night else (105, 193, 143)
+        leaf = (30, 53, 72) if night else (36, 133, 84)
+        light = (47, 73, 91) if night else (68, 166, 94)
+        trunk = (48, 47, 61) if night else (111, 79, 55)
+        for x, y, r in ((80, 1000, 125), (420, 1080, 85), (690, 1030, 100), (1010, 990, 140)):
+            d.ellipse(surf, far, (x-r, y-r, 2*r, 2*r))
+        for x, y, r in ((35, 880, 170), (1045, 830, 190)):
+            d.rect(surf, trunk, (x-24, y, 48, 1320-y), border_radius=14)
+            for dx, dy in ((-65, 0), (65, 0), (0, -90)):
+                d.circle(surf, leaf, (x+dx, y+dy), r)
+                d.circle(surf, light, (x+dx-20, y+dy-35), r//2)
+        path = (61, 70, 87) if night else (191, 169, 116)
+        d.polygon(surf, path, [(470,1321),(610,1321),(1000,1920),(80,1920)])
+        for i in range(22):
+            x = (i*173+37)%1080; y = 1380+(i*97)%500
+            if x < 160 or x > 920:
+                d.line(surf, light, (x,y), (x-8,y-18), 4)
+    elif name in ('computer_room', 'bedroom', 'cyber_3000'):
+        floor = (34, 39, 54) if name != 'cyber_3000' else (38, 28, 65)
+        line = (48, 54, 71) if name != 'cyber_3000' else (73, 45, 102)
+        d.rect(surf, floor, (0,1350,WIDTH,570))
+        for x in range(-1080, 2161, 270):
+            d.line(surf, line, (540+(x-540)//8,1350),(x,1920),3)
+        for y in (1400,1480,1600,1770):
+            d.line(surf,line,(0,y),(WIDTH,y),3)
+        if name == 'computer_room':
+            for x in (70, 820):
+                d.rect(surf,(30,43,62),(x,1090,190,250),border_radius=10)
+                d.rect(surf,(72,92,119),(x-12,1070,214,32),border_radius=8)
+                for y in (1130,1210):
+                    d.line(surf,(100,120,140),(x+25,y),(x+165,y),3)
+        elif name == 'cyber_3000':
+            for x in (70,270,700,910):
+                for y in range(570,1250,90):
+                    d.rect(surf,(80,120,155),(x,y,45,12),border_radius=4)
+                    d.rect(surf,(115,65,150),(x+65,y,32,12),border_radius=4)
+        else:
+            for x,y in ((145,245),(250,275),(350,240),(160,470),(330,480)):
+                d.circle(surf,(180,190,215),(x,y),3)
+            d.ellipse(surf,(47,44,66),(230,1480,620,260))
+            d.ellipse(surf,(65,58,83),(250,1500,580,220),4)
+    elif name == 'dino_era':
+        d.rect(surf,(105,76,53),(0,1350,WIDTH,570))
+        for x in (30, 1030):
+            for i in range(5):
+                dx=(i-2)*48
+                d.polygon(surf,(52,108,65),[(x,1350),(x+dx,1150-abs(dx)//2),(x+dx+35,1240)])
+        for i in range(18):
+            x=(i*193+71)%1080; y=1390+(i*83)%500
+            d.ellipse(surf,(133,99,68),(x,y,45,18))
+
 BACKGROUND_REGISTRY = MappingProxyType({
     'computer_room': _room, 'park_day': _park_day, 'park_dark': _park_dark,
     'dino_era': _era, 'cyber_3000': _cyber, 'bedroom': _draw_bedroom,
@@ -141,3 +197,4 @@ def draw_background(surface: pygame.Surface, name: str, *, t: float = 0.0, font=
     if font is None and name in ('bedroom', 'cyber_3000'):
         font = pygame.font.Font(None, 48)
     BACKGROUND_REGISTRY[name](surface, font, t)
+    _depth_details(surface, name, t)
