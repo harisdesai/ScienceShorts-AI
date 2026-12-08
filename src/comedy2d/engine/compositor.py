@@ -56,7 +56,7 @@ class FrameCompositor:
         draw_background(surface, beat.background, t=seconds)
         def prop(p):
             draw_prop(surface, kind=p.kind, state=p.state, x=p.x, y=p.y,
-                      scale=p.scale, progress=t, t=seconds)
+                      scale=p.scale, progress=t, t=seconds, lever_position=p.lever_position)
         for p in props:
             if not p.attached_to: prop(p)
         for p in poses:

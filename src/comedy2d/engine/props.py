@@ -130,6 +130,7 @@ def _draw_sun_breaker(
     y: int,
     is_on: bool,
     snapped: bool = False,
+    lever_position=None,
 ) -> None:
     """Draw the giant red SUN POWER breaker pedestal."""
     # Pedestal & breaker box
@@ -145,7 +146,7 @@ def _draw_sun_breaker(
     # Lever slot
     pygame.draw.rect(surf, (24, 28, 42), (x - 18, y - 240, 36, 150), border_radius=10)
     if not snapped:
-        knob_y = y - 215 if is_on else y - 115
+        knob_y = y - 215 + round(100 * (float(not is_on) if lever_position is None else lever_position))
         pygame.draw.line(surf, (190, 200, 215), (x, y - 165), (x + 75, knob_y), 14)
         pygame.draw.circle(surf, (235, 45, 65), (x + 75, knob_y), 26)
         pygame.draw.circle(surf, OUTLINE, (x + 75, knob_y), 26, 5)
@@ -180,8 +181,8 @@ def _machine(s,state,p,t):
 def _portal(s,state,p,t):
     _draw_portal(s,220,220,185,t)
 
-def _breaker(s,state,p,t):
-    _draw_sun_breaker(s,_font(28),x=100,y=350,is_on=state=='on',snapped=state=='broken')
+def _breaker(s,state,p,t,lever_position=None):
+    _draw_sun_breaker(s,_font(28),x=100,y=350,is_on=state=='on',snapped=state=='broken',lever_position=lever_position)
 
 def _ice(s,state,p,t):
     pygame.draw.rect(s,(110,235,255,130),(0,0,420,620),border_radius=24)
@@ -234,7 +235,7 @@ def resolve_prop_state(prop, changes, progress):
         raise ValueError('Invalid prop state')
     return state
 
-def draw_prop(dest, *, kind, state, x, y, scale=1.0, progress=0.0, t=0.0):
+def draw_prop(dest, *, kind, state, x, y, scale=1.0, progress=0.0, t=0.0, lever_position=None):
     """Draw a prop at its center. Attachment coordinates are resolved by the caller."""
     if kind not in PROP_REGISTRY or state not in PROP_STATES[kind]:
         raise ValueError('Unknown prop or state')
@@ -245,7 +246,10 @@ def draw_prop(dest, *, kind, state, x, y, scale=1.0, progress=0.0, t=0.0):
     if not pygame.font.get_init(): pygame.font.init()
     size, draw=PROP_REGISTRY[kind]
     sprite=pygame.Surface(size,pygame.SRCALPHA)
-    draw(sprite,state,progress,t)
+    if kind == "sun_breaker":
+        draw(sprite,state,progress,t,lever_position)
+    else:
+        draw(sprite,state,progress,t)
     if scale!=1:
         sprite=pygame.transform.smoothscale(sprite,tuple(max(1,round(v*scale)) for v in size))
     return dest.blit(sprite,sprite.get_rect(center=(round(x),round(y))))

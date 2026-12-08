@@ -19,6 +19,7 @@ PROP_STATES = {
     'closet_lock': ('locked', 'unlocked'),
     **{p: ('visible', 'hidden') for p in PROPS if p not in ('computer', 'sun_breaker', 'closet_lock')},
 }
+CONTACT_ANCHORS = {"sun_breaker": ("handle",), "phone_sun": ("grip",), "computer": ("center",), "time_machine": ("center",)}
 MIN_DURATION_SEC = 15
 MAX_DURATION_SEC = 25
 
@@ -50,13 +51,14 @@ EPISODE_JSON_SCHEMA = obj(
         actions=arr(obj(character=enum(CHARACTERS), action=enum(ACTIONS), start=num(0, 1), end=num(0, 1), intensity=num(0, 1)), 0, 12),
         props=arr(obj(id=string(32), kind=enum(PROPS), state=enum(sorted({s for states in PROP_STATES.values() for s in states})), x=num(0, 1), y=num(0, 1), scale=num(.1, 2), attached_to=enum(('', *CHARACTERS))), 0, 10),
         prop_changes=arr(obj(prop_id=string(32), state=enum(sorted({s for states in PROP_STATES.values() for s in states})), at=num(0, 1)), 0, 12),
-        contacts=arr(obj(character=enum(CHARACTERS[:2]), prop_id=string(32), hand=enum(("left", "right")), start=num(0,1), end=num(0,1)), 0, 6),
+        contacts=arr(obj(character=enum(CHARACTERS[:2]), prop_id=string(32), hand=enum(("left", "right")), anchor=enum(("handle", "grip", "center")), start=num(0,1), end=num(0,1)), 0, 6),
         camera=obj(mode=enum(CAMERAS), targets=arr(enum(CHARACTERS), 0, 3), intensity=num(0, 1)),
         sfx=arr(obj(name=enum(SFX), at=num(0, 1), volume=num(0, 1)), 0, 8),
     ), 3, 12),
 )
 
 EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["required"].remove("contacts")
+EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["properties"]["contacts"]["items"]["required"].remove("anchor")
 
 _CODE = re.compile(r'```|\b(?:exec|eval|__import__|compile)\s*\(|\b(?:os|subprocess|bpy)\s*\.', re.I)
 _ID = re.compile(r'[a-zA-Z][a-zA-Z0-9_]{0,31}\Z')
@@ -140,6 +142,7 @@ class ContactSpec:
     hand: str
     start: float
     end: float
+    anchor: str = "handle"
 
 @dataclass(frozen=True)
 class BeatSpec:
@@ -191,8 +194,8 @@ def validate_episode(payload: dict[str, Any]) -> Comedy2DEpisode:
             seen.add(key)
         contacts = b.get('contacts', [])
         for j, c in enumerate(contacts):
-            if c['character'] not in actors or props.get(c['prop_id']) != 'sun_breaker' or c['start'] >= c['end']:
-                fail(path, 'invalid contact (currently only human arms and sun breaker supported)')
+            if c['character'] not in actors or c.get('anchor', 'handle') not in CONTACT_ANCHORS.get(props.get(c['prop_id']), ()) or c['start'] >= c['end']:
+                fail(path, 'invalid contact actor, anchor or interval')
             if any(p['id'] == c['prop_id'] and p['attached_to'] for p in b['props']): fail(path, 'contact target must be stationary')
             for prev in contacts[:j]:
                 if (c['character'], c['hand']) == (prev['character'], prev['hand']) and max(c['start'],prev['start']) < min(c['end'],prev['end']): fail(path, 'conflicting contacts')

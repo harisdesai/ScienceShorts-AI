@@ -13,6 +13,7 @@ class ResolvedProp:
     y: float
     scale: float
     attached_to: str
+    lever_position: float | None = None
 
 
 def resolve_props(beat: BeatSpec, poses: tuple[MotionPose, ...], progress: float,
@@ -43,7 +44,21 @@ def resolve_props(beat: BeatSpec, poses: tuple[MotionPose, ...], progress: float
             x = actor.x * width + dx * math.cos(angle) + dy * math.sin(angle)
             y = actor.y * height - dx * math.sin(angle) + dy * math.cos(angle)
             scale = max(.1, min(2., scale * actor.scale))
-        result.append(ResolvedProp(prop.id, prop.kind, state, x, y, scale, prop.attached_to))
+        lever = None
+        if prop.kind == 'sun_breaker' and state != 'broken':
+            lever = 0. if state == 'on' else 1.
+            previous = prop.state
+            for change in sorted(beat.prop_changes, key=lambda c: c.at):
+                if change.prop_id != prop.id: continue
+                if previous in ('on','off') and change.state in ('on','off') and previous != change.state:
+                    start = max(0., change.at-.18)
+                    if start <= progress < change.at:
+                        q = (progress-start)/(change.at-start)
+                        q = q*q*(3-2*q)
+                        lever = q if previous == 'on' else 1-q
+                        break
+                previous = change.state
+        result.append(ResolvedProp(prop.id, prop.kind, state, x, y, scale, prop.attached_to, lever))
     return tuple(result)
 
 
@@ -59,16 +74,28 @@ def solve_arm(shoulder, target, length, side):
     return elbow,hand
 
 
+def prop_anchor(prop, anchor):
+    """World-space anchor shared by contact evaluation and prop artwork."""
+    if prop.state in ('hidden', 'broken'): return None
+    if prop.kind == 'sun_breaker' and anchor == 'handle':
+        position = prop.lever_position
+        if position is None: position = float(prop.state == 'off')
+        dx,dy = 70., -45.+100.*position
+    elif prop.kind == 'phone_sun' and anchor == 'grip': dx,dy = 0.,-160.
+    elif prop.kind in ('computer','time_machine') and anchor == 'center': dx,dy = 0.,0.
+    else: raise ValueError('Unsupported prop anchor')
+    return prop.x+dx*prop.scale, prop.y+dy*prop.scale
+
+
 def hand_targets(beat, pose, props, progress):
     """Return sprite-local targets and blend weights, before camera transforms."""
     result = {}
     for c in beat.contacts:
         if c.character != pose.character or not c.start <= progress <= c.end: continue
         p = next(p for p in props if p.id == c.prop_id)
-        if p.state == 'broken': continue
-        # Breaker artwork: knob (175,135 or 235), sprite center (105,180).
-        dx = p.x+70*p.scale-pose.x*1080
-        dy = p.y+(-45 if p.state == 'on' else 55)*p.scale-pose.y*1920
+        anchor = prop_anchor(p,c.anchor)
+        if anchor is None: continue
+        dx,dy = anchor[0]-pose.x*1080,anchor[1]-pose.y*1920
         a = math.radians(pose.angle_deg)
         u,v = dx*math.cos(a)-dy*math.sin(a),dx*math.sin(a)+dy*math.cos(a)
         q = (progress-c.start)/(c.end-c.start)

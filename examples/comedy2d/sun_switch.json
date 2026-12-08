@@ -63,7 +63,7 @@
         {
           "character": "Bro",
           "expression": "smug_ram",
-          "x": 0.39,
+          "x": 0.43,
           "y": 0.61,
           "scale": 1.05
         },
@@ -123,7 +123,8 @@
           "prop_id": "switch",
           "hand": "right",
           "start": 0.1,
-          "end": 0.99
+          "end": 1.0,
+          "anchor": "handle"
         }
       ]
     },
