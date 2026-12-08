@@ -148,11 +148,16 @@ class OllamaClient:
                 "Ollama /api/generate response missing non-empty 'response' field"
             )
 
+        if data.get("done_reason") == "length":
+            raise OllamaResponseError(
+                f"Model output truncated (done_reason='length'); raw={raw_response[:300]!r}"
+            )
+
         try:
             structured = json.loads(raw_response)
         except json.JSONDecodeError as exc:
             raise OllamaResponseError(
-                f"Model output is not valid JSON: {exc}; raw={raw_response!r}"
+                f"Model output is not valid JSON: {exc}; raw={raw_response[:300]!r}"
             ) from exc
 
         if not isinstance(structured, dict):

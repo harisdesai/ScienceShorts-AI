@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from src.llm.gemini_client import GeminiClient, GeminiError
+
 SHOT_TYPES: tuple[str, ...] = (
     "wide_shot",
     "close_up",
@@ -47,6 +49,26 @@ _BANNED_STYLE_WORDS_RE = re.compile(
     r"\b(glowing|neon|abstract|magical|fantasy|dramatic|high-detail|cinematic 3D scientific visualization)\b",
     re.IGNORECASE,
 )
+
+SHOT_PLAN_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "shots": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "shot_id": {"type": "integer"},
+                    "visual_subject": {"type": "string"},
+                    "shot_type": {"type": "string"},
+                    "camera_movement": {"type": "string"},
+                },
+                "required": ["shot_id", "visual_subject", "shot_type", "camera_movement"],
+            },
+        }
+    },
+    "required": ["shots"],
+}
 
 
 class ShotPlanError(Exception):
@@ -153,11 +175,152 @@ class ShotPlanner:
         min_shot_duration: float = 2.0,
         max_shot_duration: float = 4.0,
         negative_prompt: str = DEFAULT_NEGATIVE_PROMPT,
+        gemini_client: GeminiClient | None = None,
     ) -> None:
         self.target_shot_duration = target_shot_duration
         self.min_shot_duration = min_shot_duration
         self.max_shot_duration = max_shot_duration
         self.negative_prompt = negative_prompt
+        self.gemini = gemini_client
+
+    def _plan_with_gemini(
+        self,
+        *,
+        script: dict[str, Any],
+        shots: list[dict[str, Any]],
+    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        """Optionally refine shot subjects, types, and movements in one Gemini call."""
+        assert self.gemini is not None
+
+        facts_by_id: dict[str, str] = {}
+        for item in script.get("verified_facts") or []:
+            if isinstance(item, dict) and isinstance(item.get("fact_id"), str):
+                facts_by_id[item["fact_id"].strip()] = str(item.get("text") or "").strip()
+
+        scene_lines: list[str] = []
+        for s_scene in script.get("scenes") or []:
+            sid = s_scene.get("scene_id")
+            narration = " ".join(str(s_scene.get("narration") or "").split())
+            fids = [str(f).strip() for f in (s_scene.get("fact_ids") or []) if isinstance(f, str)]
+            fact_texts = [f"{fid}: {facts_by_id[fid]}" for fid in fids if fid in facts_by_id]
+            fact_note = f" | facts: {'; '.join(fact_texts)}" if fact_texts else ""
+            scene_lines.append(f"Scene {sid}: {narration}{fact_note}")
+
+        slot_lines = [
+            f"shot_id={s['shot_id']} (scene_id={s['scene_id']}, duration={s['duration']}s)"
+            for s in shots
+        ]
+
+        system_prompt = (
+            "You are a science documentary visual director planning shots for Stable Diffusion 1.5. "
+            "For every precomputed shot_id, choose a distinct, concrete visual_subject aligned with its "
+            "scene narration and approved facts, plus shot_type and camera_movement. "
+            "Prioritize visual storytelling, scientific accuracy, continuity, and variety across shots "
+            "in the same scene. Avoid unsupported scientific depictions, text/labels/numbers, complex "
+            "diagrams, and repetitive prompts. Never change shot_id or invent new shots."
+        )
+        prompt = (
+            f"Title: {script.get('title', 'Science Short')}\n"
+            f"Allowed shot_type values: {', '.join(SHOT_TYPES)}\n"
+            f"Allowed camera_movement values: {', '.join(CAMERA_MOVEMENTS)}\n\n"
+            "Scenes & Approved Facts:\n"
+            + "\n".join(scene_lines)
+            + "\n\nPrecomputed Shot Slots (return exactly one entry per shot_id):\n"
+            + "\n".join(slot_lines)
+        )
+
+        model_name = ""
+        usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+        duration_sec = 0.0
+
+        try:
+            res = self.gemini.generate_json(
+                prompt=prompt,
+                schema=SHOT_PLAN_SCHEMA,
+                system=system_prompt,
+                temperature=0.4,
+            )
+            model_name = res.model
+            usage = {
+                "prompt_tokens": res.usage.prompt_tokens,
+                "completion_tokens": res.usage.completion_tokens,
+                "total_tokens": res.usage.total_tokens,
+            }
+            duration_sec = res.duration_seconds
+            parsed = res.parsed_json if isinstance(res.parsed_json, dict) else None
+            raw_shots = parsed.get("shots") if parsed and isinstance(parsed.get("shots"), list) else None
+            if raw_shots is None or len(raw_shots) != len(shots):
+                raise ShotPlanError(
+                    f"Gemini returned {0 if raw_shots is None else len(raw_shots)} shots, expected {len(shots)}"
+                )
+
+            expected_ids = {s["shot_id"] for s in shots}
+            by_id: dict[int, dict[str, Any]] = {}
+            for item in raw_shots:
+                if not isinstance(item, dict):
+                    raise ShotPlanError("Gemini shot entry must be an object")
+                sid = item.get("shot_id")
+                if isinstance(sid, bool) or not isinstance(sid, int) or sid not in expected_ids:
+                    raise ShotPlanError(f"Invalid or unknown shot_id {sid!r} from Gemini")
+                if sid in by_id:
+                    raise ShotPlanError(f"Duplicate shot_id {sid} from Gemini")
+
+                s_type = str(item.get("shot_type") or "").strip()
+                if s_type not in SHOT_TYPES:
+                    raise ShotPlanError(f"Invalid shot_type {s_type!r} for shot {sid}")
+
+                movement = str(item.get("camera_movement") or "").strip()
+                if movement not in CAMERA_MOVEMENTS:
+                    raise ShotPlanError(f"Invalid camera_movement {movement!r} for shot {sid}")
+
+                subject = str(item.get("visual_subject") or "").strip()
+                formatted_prompt = format_sd15_prompt(subject, shot_type=s_type)
+                by_id[sid] = {
+                    "shot_type": s_type,
+                    "camera_movement": movement,
+                    "image_prompt": formatted_prompt,
+                    "subject_key": " ".join(subject.lower().split()),
+                }
+
+            # Ensure distinct visual subjects within the same scene when a scene has multiple shots.
+            seen_per_scene: dict[Any, set[str]] = {}
+            for base_shot in shots:
+                sid = base_shot["shot_id"]
+                scene_id = base_shot["scene_id"]
+                subj_key = by_id[sid]["subject_key"]
+                scene_seen = seen_per_scene.setdefault(scene_id, set())
+                if subj_key in scene_seen:
+                    raise ShotPlanError(f"Repetitive visual_subject in scene {scene_id} for shot {sid}")
+                scene_seen.add(subj_key)
+
+            refined: list[dict[str, Any]] = []
+            for base_shot in shots:
+                patch = by_id[base_shot["shot_id"]]
+                refined.append(
+                    {
+                        **base_shot,
+                        "shot_type": patch["shot_type"],
+                        "camera_movement": patch["camera_movement"],
+                        "image_prompt": patch["image_prompt"],
+                    }
+                )
+            return refined, {
+                "engine": "gemini",
+                "model": model_name,
+                "token_usage": usage,
+                "duration_seconds": duration_sec,
+                "fallback_used": False,
+                "fallback_reason": "",
+            }
+        except (GeminiError, ShotPlanError, ValueError) as exc:
+            return shots, {
+                "engine": "deterministic",
+                "model": model_name,
+                "token_usage": usage,
+                "duration_seconds": duration_sec,
+                "fallback_used": True,
+                "fallback_reason": str(exc),
+            }
 
     def plan(
         self,
@@ -243,6 +406,18 @@ class ShotPlanner:
                 )
                 global_shot_id += 1
 
+        if self.gemini is not None:
+            shots, planning_metadata = self._plan_with_gemini(script=script, shots=shots)
+        else:
+            planning_metadata = {
+                "engine": "deterministic",
+                "model": "",
+                "token_usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+                "duration_seconds": 0.0,
+                "fallback_used": False,
+                "fallback_reason": "",
+            }
+
         total_duration = round(sum(s["duration"] for s in shots), 3)
         manifest: dict[str, Any] = {
             "script_id": script_id,
@@ -252,6 +427,7 @@ class ShotPlanner:
             "total_shots": len(shots),
             "total_duration": total_duration,
             "shots": shots,
+            "planning_metadata": planning_metadata,
         }
 
         root_dir = Path(output_root)
@@ -333,9 +509,10 @@ def plan_shots(
     *,
     output_root: Path | str = Path("outputs/images"),
     require_approved: bool = True,
+    gemini_client: GeminiClient | None = None,
 ) -> dict[str, Any]:
     """Convenience wrapper around ShotPlanner.plan."""
-    return ShotPlanner().plan(
+    return ShotPlanner(gemini_client=gemini_client).plan(
         script_path,
         audio_manifest_path,
         output_root=output_root,

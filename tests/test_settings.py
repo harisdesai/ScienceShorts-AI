@@ -199,6 +199,211 @@ class TestSettingsAndJobSnapshots(unittest.TestCase):
         self.assertEqual(dashboard._ass_to_hex("&H0000FFFF"), "#FFFF00")
         self.assertEqual(dashboard._hex_to_ass("#FFFF00"), "&H0000FFFF")
 
+    def test_intelligent_config_roundtrip_validation_and_legacy_defaults(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings_path = Path(tmp) / "settings.json"
+            cfg = PipelineConfig(
+                pipeline_mode="intelligent",
+                gemini_usage_db_path=Path(tmp) / "gemini_usage.db",
+                gemini_model_limits={
+                    "gemini-3.6-flash": {"rpm": 10, "rpd": 250, "tpm": 200000},
+                },
+                gemini_quota_reset_timezone="America/Los_Angeles",
+            )
+            save_settings(cfg, settings_path)
+            loaded = load_settings(settings_path)
+            self.assertEqual(loaded.pipeline_mode, "intelligent")
+            self.assertEqual(loaded.gemini_usage_db_path, Path(tmp) / "gemini_usage.db")
+            self.assertEqual(
+                loaded.gemini_model_limits,
+                {"gemini-3.6-flash": {"rpm": 10, "rpd": 250, "tpm": 200000}},
+            )
+            self.assertEqual(loaded.gemini_quota_reset_timezone, "America/Los_Angeles")
+
+            # Legacy settings dict without new fields defaults safely
+            legacy_cfg = PipelineConfig.from_dict({"ollama_model": "qwen2.5:3b"})
+            self.assertEqual(legacy_cfg.pipeline_mode, "legacy")
+            self.assertIsNone(legacy_cfg.gemini_usage_db_path)
+            self.assertEqual(legacy_cfg.gemini_model_limits, {})
+            self.assertEqual(legacy_cfg.gemini_quota_reset_timezone, "UTC")
+
+            # Validation errors
+            with self.assertRaises(ValueError):
+                validate_pipeline_config(PipelineConfig(pipeline_mode="unknown"))
+            with self.assertRaises(ValueError):
+                validate_pipeline_config(PipelineConfig(gemini_quota_reset_timezone="Invalid/Zone"))
+            with self.assertRaises(ValueError):
+                validate_pipeline_config(
+                    PipelineConfig(gemini_model_limits={"gemini-3.6-flash": {"rpm": 0}})
+                )
+
+    def test_dashboard_gemini_settings_and_usage_helpers(self) -> None:
+        import os
+        from unittest.mock import patch
+        from src.llm.gemini_usage import GeminiUsageStore
+
+        dashboard = _import_dashboard()
+        self.assertIn("Gemini Usage", dashboard.PAGES)
+
+        # Key availability check never leaks the API key
+        secret_key = "AIzaDashboardSecretKey123456789012345"
+        with patch.dict(os.environ, {"GEMINI_API_KEY": secret_key}):
+            ok, msg = dashboard._check_gemini_api_key_status()
+            self.assertTrue(ok)
+            self.assertNotIn(secret_key, msg)
+
+        # Disabled by default when UI inputs are 0
+        self.assertEqual(
+            dashboard._build_gemini_model_limits(
+                {"gemini-3.6-flash": {"rpm": 0, "rpd": 0, "tpm": 0}}
+            ),
+            {},
+        )
+        limits = dashboard._build_gemini_model_limits(
+            {"gemini-3.6-flash": {"rpm": 10, "rpd": 200, "tpm": 0}}
+        )
+        self.assertEqual(limits, {"gemini-3.6-flash": {"rpm": 10, "rpd": 200, "tpm": None}})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            outputs_root = Path(tmp) / "outputs"
+            cfg = PipelineConfig(
+                outputs_root=outputs_root,
+                gemini_usage_db_path=outputs_root / "database" / "gemini_usage.db",
+                gemini_model_limits=limits,
+                gemini_quota_reset_timezone="America/Los_Angeles",
+            )
+            # Missing DB handled gracefully
+            snap_missing, err_missing = dashboard._load_gemini_usage_snapshot(cfg)
+            self.assertIsNone(snap_missing)
+            self.assertIsNone(err_missing)
+
+            # Existing DB returns summary and remaining quota
+            store = GeminiUsageStore(db_path=cfg.gemini_usage_db_path)
+            att_id = store.reserve_attempt(
+                model="gemini-3.6-flash",
+                feature="query_planning",
+                job_id="j1",
+                estimated_tokens=500,
+            )
+            store.finalize_attempt(
+                att_id,
+                status="success",
+                http_status=200,
+                latency_ms=120.0,
+                prompt_tokens=100,
+                completion_tokens=50,
+                thinking_tokens=10,
+                total_tokens=160,
+            )
+            snap, err = dashboard._load_gemini_usage_snapshot(cfg)
+            self.assertIsNone(err)
+            self.assertEqual(snap["daily"]["requests"], 1)
+            self.assertEqual(snap["daily"]["thinking_tokens"], 10)
+
+            quota_rows = dashboard._compute_remaining_quota(snap, cfg.gemini_model_limits)
+            self.assertEqual(quota_rows[0]["rpm_remaining"], 9)
+            self.assertEqual(quota_rows[0]["rpd_remaining"], 199)
+
+    def test_intelligent_job_recovery_restart_and_selective_quota_update(self) -> None:
+        from src.pipeline.orchestrator import PipelineError
+        from src.pipeline.state import INTELLIGENT_PRE_STAGES
+
+        dashboard = _import_dashboard()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            outputs_root = root / "outputs"
+            research_dir = outputs_root / "research"
+            research_dir.mkdir(parents=True, exist_ok=True)
+            hist_report = research_dir / "historical_report.json"
+            hist_report.write_text('{"preserved": true}', encoding="utf-8")
+
+            settings_path = root / "settings.json"
+            save_settings(
+                PipelineConfig(
+                    outputs_root=outputs_root,
+                    tts_speed=0.85,
+                    gemini_model_limits={"gemini-3.6-flash": {"rpm": 5, "rpd": 100, "tpm": 50000}},
+                    gemini_quota_reset_timezone="America/Los_Angeles",
+                ),
+                settings_path,
+            )
+
+            job_cfg = PipelineConfig(outputs_root=outputs_root, pipeline_mode="intelligent", tts_speed=1.25)
+            state_path = outputs_root / "pipeline" / "job_rec_1" / "pipeline_state.json"
+            state = PipelineState(
+                job_id="job_rec_1",
+                topic="What if Earth's gravity suddenly doubled?",
+                pipeline_mode="intelligent",
+                status="failed",
+                verification_report_path=str(hist_report),
+                reviewed_evidence_path=str(hist_report),
+                evidence_review={
+                    "status": "approved",
+                    "notes": "Old approval",
+                    "rejection_reason": "",
+                    "approved_hash": "stale_hash",
+                    "original_report_hash": "stale_orig",
+                },
+                config_snapshot=job_cfg.to_dict(),
+            )
+            for pre in INTELLIGENT_PRE_STAGES:
+                state.stages[pre]["status"] = "completed"
+                state.stages[pre]["output_path"] = str(hist_report)
+            state.stages["script"]["status"] = "completed"
+            save_state(state, state_path)
+
+            # Selective quota update changes ONLY gemini_model_limits and gemini_quota_reset_timezone
+            updated, sync_err = dashboard._apply_current_gemini_quota_settings(
+                state_path, settings_path=settings_path
+            )
+            self.assertIsNone(sync_err)
+            self.assertEqual(updated.job_id, "job_rec_1")
+            self.assertEqual(updated.config_snapshot["tts_speed"], 1.25)
+            self.assertEqual(
+                updated.config_snapshot["gemini_model_limits"],
+                {"gemini-3.6-flash": {"rpm": 5, "rpd": 100, "tpm": 50000}},
+            )
+            self.assertEqual(
+                updated.config_snapshot["gemini_quota_reset_timezone"],
+                "America/Los_Angeles",
+            )
+
+            # Restart from query_planning invalidates downstream, clears stale approval, uses pending_research
+            restarted, sync_err2 = dashboard._restart_job_from_stage(
+                state_path, "query_planning"
+            )
+            self.assertIsNone(sync_err2)
+            self.assertIn("pending_research", dashboard.KNOWN_STATUSES)
+            self.assertEqual(
+                dashboard.REVIEW_ROUTE_BY_STATUS["pending_research"],
+                ("Evidence Review", "selected_evidence_job_id"),
+            )
+            self.assertEqual(restarted.status, "pending_research")
+            self.assertEqual(restarted.evidence_review["status"], "pending_review")
+            self.assertEqual(restarted.evidence_review["approved_hash"], "")
+            self.assertEqual(restarted.reviewed_evidence_path, "")
+            self.assertEqual(restarted.verification_report_path, "")
+            self.assertEqual(restarted.stages["query_planning"]["status"], "invalidated")
+            self.assertEqual(restarted.stages["verification"]["status"], "invalidated")
+            self.assertEqual(restarted.stages["script"]["status"], "invalidated")
+            self.assertTrue(hist_report.exists())
+
+            rec_summary = dashboard._inspect_job_recovery_summary(restarted)
+            self.assertEqual(rec_summary["current_stage"], "query_planning")
+            self.assertFalse(rec_summary["is_interrupted"])
+            timing_rows, _ = dashboard._compute_stage_timings(restarted)
+            self.assertEqual(timing_rows[0]["Stage"], "query_planning")
+
+            # Legacy job rejects intelligent pre-stage restart
+            leg_path = outputs_root / "pipeline" / "job_leg_rec" / "pipeline_state.json"
+            save_state(PipelineState(job_id="job_leg_rec", topic="Legacy"), leg_path)
+            with self.assertRaises(PipelineError):
+                dashboard._restart_job_from_stage(leg_path, "query_planning")
+            with self.assertRaises(PipelineError):
+                dashboard._apply_current_gemini_quota_settings(
+                    leg_path, settings_path=settings_path
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

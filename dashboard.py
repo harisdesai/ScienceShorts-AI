@@ -17,7 +17,8 @@ import urllib.parse
 import urllib.request
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
+from zoneinfo import ZoneInfo
 
 import streamlit as st
 
@@ -30,6 +31,14 @@ from src.images.shot_images import (
     generate_shot_images,
     validate_image_bytes,
 )
+from src.llm.gemini_client import (
+    DEFAULT_MODEL as GEMINI_DEFAULT_MODEL,
+    SECONDARY_MODEL as GEMINI_SECONDARY_MODEL,
+    GeminiAuthError,
+    GeminiClient,
+    load_gemini_api_key,
+)
+from src.llm.gemini_usage import GeminiQuotaLimits, GeminiUsageError, GeminiUsageStore
 from src.llm.ollama_client import OllamaClient, OllamaError
 from src.pipeline import (
     PipelineConfig,
@@ -44,6 +53,7 @@ from src.pipeline import (
 )
 from src.pipeline.config import (
     DEFAULT_SETTINGS_PATH,
+    SUPPORTED_PIPELINE_MODES,
     SUPPORTED_SAMPLERS,
     SUPPORTED_SCHEDULERS,
     SUPPORTED_VIDEO_ENCODERS,
@@ -53,7 +63,18 @@ from src.pipeline.config import (
     validate_pipeline_config,
 )
 from src.pipeline.orchestrator import _default_job_store_for_state_path, _sha256_json
-from src.pipeline.state import PIPELINE_STAGES, utc_now_iso
+from src.pipeline.state import (
+    INTELLIGENT_PIPELINE_STAGES,
+    INTELLIGENT_PRE_STAGES,
+    PIPELINE_STAGES,
+    utc_now_iso,
+)
+from src.research.review import (
+    EvidenceReviewError,
+    approve_evidence,
+    has_valid_evidence_approval,
+    reject_evidence,
+)
 from src.scripts.generator import count_words
 from src.scripts.review import (
     ReviewError,
@@ -72,19 +93,48 @@ from src.subtitles.scene_transcription import (
 from src.tts.engine import KokoroTTS, TTSError
 from src.video.ffmpeg_client import FFmpegClient, FFmpegError
 from src.video.transitions import SUPPORTED_TRANSITIONS
+from src.youtube import (
+    ChannelInfo,
+    YouTubeAuthError,
+    YouTubeChannelMismatchError,
+    YouTubeClient,
+    YouTubeDuplicateUploadError,
+    YouTubeMetadata,
+    YouTubeMetadataError,
+    YouTubeUncertainUploadError,
+    YouTubeUploadError,
+    YouTubeUploader,
+    generate_youtube_metadata,
+    validate_youtube_metadata,
+)
+from src.youtube.metadata import (
+    MAX_DESCRIPTION_LENGTH,
+    MAX_TAGS_TOTAL_CHARS,
+    MAX_TITLE_LENGTH,
+    PREFERRED_TITLE_LENGTH,
+    _format_attributions_block,
+)
+from src.youtube.uploader import _sha256_file
 
 PAGES: tuple[str, ...] = (
     "Overview",
     "Create Video",
+    "Evidence Review",
     "Script Review",
     "Visual Review",
     "Transcription Review",
     "Video Review",
+    "YouTube Publishing",
     "Job History",
+    "Gemini Usage",
     "Settings",
 )
 
 KNOWN_STATUSES: tuple[str, ...] = (
+    "pending_research",
+    "pending_evidence_approval",
+    "evidence_rejected",
+    "insufficient_evidence",
     "pending_script_approval",
     "running",
     "pending_visual_review",
@@ -142,6 +192,8 @@ FIT_MODES: tuple[str, ...] = ("crop", "contain_pad")
 MAX_EXTERNAL_IMAGE_BYTES = 20 * 1024 * 1024
 
 REVIEW_ROUTE_BY_STATUS: dict[str, tuple[str, str]] = {
+    "pending_research": ("Evidence Review", "selected_evidence_job_id"),
+    "pending_evidence_approval": ("Evidence Review", "selected_evidence_job_id"),
     "pending_script_approval": ("Script Review", "selected_script_job_id"),
     "pending_visual_review": ("Visual Review", "selected_visual_job_id"),
     "paused_for_review": ("Transcription Review", "selected_transcription_job_id"),
@@ -150,8 +202,18 @@ REVIEW_ROUTE_BY_STATUS: dict[str, tuple[str, str]] = {
 
 NAV_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Production", ("Overview", "Create Video")),
-    ("Review", ("Script Review", "Visual Review", "Transcription Review", "Video Review")),
-    ("System", ("Job History", "Settings")),
+    (
+        "Review",
+        (
+            "Evidence Review",
+            "Script Review",
+            "Visual Review",
+            "Transcription Review",
+            "Video Review",
+        ),
+    ),
+    ("Publishing", ("YouTube Publishing",)),
+    ("System", ("Gemini Usage", "Job History", "Settings")),
 )
 
 PLACEHOLDER_DESCRIPTIONS: dict[str, str] = {}
@@ -436,11 +498,16 @@ def _render_overview(jobs: list[dict[str, Any]], db_error: str | None) -> None:
 
 def _inspect_job_recovery_summary(state: Any) -> dict[str, Any]:
     stages = getattr(state, "stages", None) or {}
+    stage_order = (
+        INTELLIGENT_PIPELINE_STAGES
+        if getattr(state, "pipeline_mode", "legacy") == "intelligent"
+        else PIPELINE_STAGES
+    )
     current_stage = "completed"
     error_detail = ""
     is_interrupted = getattr(state, "status", "") == "running"
 
-    for stage_name in PIPELINE_STAGES:
+    for stage_name in stage_order:
         rec = stages.get(stage_name) or {}
         st_status = str(rec.get("status") or "pending")
         if st_status == "running":
@@ -450,14 +517,14 @@ def _inspect_job_recovery_summary(state: Any) -> dict[str, Any]:
             error_detail = str(rec.get("error") or "")
             break
     else:
-        for stage_name in PIPELINE_STAGES:
+        for stage_name in stage_order:
             rec = stages.get(stage_name) or {}
             if str(rec.get("status") or "pending") == "pending":
                 current_stage = stage_name
                 break
 
     if not error_detail:
-        for stage_name in PIPELINE_STAGES:
+        for stage_name in stage_order:
             rec = stages.get(stage_name) or {}
             if rec.get("error"):
                 error_detail = str(rec["error"])
@@ -591,12 +658,25 @@ def _restart_job_from_stage(
     *,
     store: JobStore | None = None,
 ) -> tuple[Any, str | None]:
-    if stage_name not in PIPELINE_STAGES:
+    state = load_state(state_path)
+    allowed_stages = (
+        INTELLIGENT_PIPELINE_STAGES if state.pipeline_mode == "intelligent" else PIPELINE_STAGES
+    )
+    if stage_name not in allowed_stages:
         raise PipelineError(f"Unsupported pipeline stage: {stage_name!r}")
 
-    state = load_state(state_path)
     state.invalidate_from(stage_name)
-    if stage_name == "script":
+    if stage_name in INTELLIGENT_PRE_STAGES:
+        state.evidence_review = {
+            "status": "pending_review",
+            "notes": "",
+            "rejection_reason": "",
+            "approved_hash": "",
+            "original_report_hash": "",
+        }
+        state.reviewed_evidence_path = ""
+        state.status = "pending_research"
+    elif stage_name == "script":
         script_path = Path(str(state.script_path or ""))
         if script_path.exists():
             script_data = _load_script_preview(str(script_path))
@@ -608,6 +688,35 @@ def _restart_job_from_stage(
         state.status = "pending_script_approval"
     else:
         state.status = "pending_visual_review"
+
+    resolved_store = store or _default_job_store_for_state_path(state_path)
+    sync_err = _sync_state_and_registry(resolved_store, state_path, state)
+    return state, sync_err
+
+
+def _apply_current_gemini_quota_settings(
+    state_path: Path,
+    *,
+    settings_path: Path = DEFAULT_SETTINGS_PATH,
+    store: JobStore | None = None,
+) -> tuple[Any, str | None]:
+    """Update only Gemini model limits and reset timezone on a job's saved config_snapshot."""
+    state = load_state(state_path)
+    if state.pipeline_mode != "intelligent":
+        raise PipelineError("Gemini quota settings only apply to intelligent jobs.")
+
+    current_settings = load_settings(settings_path)
+    snapshot = dict(state.config_snapshot or {})
+    snapshot["gemini_model_limits"] = {
+        str(model): {
+            "rpm": limits.get("rpm"),
+            "rpd": limits.get("rpd"),
+            "tpm": limits.get("tpm"),
+        }
+        for model, limits in current_settings.gemini_model_limits.items()
+    }
+    snapshot["gemini_quota_reset_timezone"] = current_settings.gemini_quota_reset_timezone
+    state.config_snapshot = snapshot
 
     resolved_store = store or _default_job_store_for_state_path(state_path)
     sync_err = _sync_state_and_registry(resolved_store, state_path, state)
@@ -675,10 +784,11 @@ def _retry_failed_stage(
     orchestrator: PipelineOrchestrator | None = None,
 ) -> Any:
     state = load_state(state_path)
-    script_path = Path(str(state.script_path or ""))
-    if not script_path.exists():
+    script_raw = str(state.script_path or "").strip()
+    script_ok = bool(script_raw) and Path(script_raw).is_file()
+    if state.pipeline_mode != "intelligent" and not script_ok and not state.facts:
         raise PipelineError(
-            f"Cannot retry job '{state.job_id}': script file not found ({script_path})."
+            f"Cannot retry job '{state.job_id}': script file not found ({script_raw or '<empty>'}) and no saved facts exist."
         )
     job_config = _resolve_job_config(state_path)
     runner = orchestrator or PipelineOrchestrator(
@@ -884,8 +994,15 @@ def _render_job_history(store: JobStore) -> None:
             disabled=is_job_busy,
             key=f"jh_retry_{selected_job_id}",
         ):
+            script_raw = str(state.script_path or "").strip()
+            script_ready = (
+                bool(script_raw)
+                and Path(script_raw).is_file()
+                and state.stages.get("script", {}).get("status") == "completed"
+            )
             images_needed = (
-                state.stages.get("images", {}).get("status") != "completed"
+                script_ready
+                and state.stages.get("images", {}).get("status") != "completed"
             )
             can_retry = True
             if images_needed:
@@ -926,11 +1043,39 @@ def _render_job_history(store: JobStore) -> None:
                     active_jobs.discard(selected_job_id)
                     st.session_state["active_recovery_jobs"] = list(active_jobs)
 
+    if state.pipeline_mode == "intelligent" and state.status == "failed":
+        st.divider()
+        st.markdown("**Gemini Quota Recovery**")
+        if st.button(
+            "Apply current Gemini quota settings",
+            disabled=is_job_busy,
+            key=f"jh_apply_gemini_quota_{selected_job_id}",
+        ):
+            try:
+                with _pipeline_execution_lock(
+                    _outputs_root_for_state_path(state_path),
+                    job_id=selected_job_id,
+                    gpu_required=False,
+                ):
+                    _, sync_err = _apply_current_gemini_quota_settings(
+                        state_path, store=store
+                    )
+                if sync_err:
+                    st.warning(f"Quota settings updated, but SQLite sync failed: {sync_err}")
+                else:
+                    st.success("Applied current Gemini quota limits and reset timezone to this job's snapshot.")
+                st.rerun()
+            except (PipelineError, OSError, ValueError, json.JSONDecodeError) as exc:
+                st.error(f"Could not apply Gemini quota settings: {exc}")
+
     st.divider()
     st.markdown("**Restart From Stage (Invalidates Downstream)**")
+    restart_stage_options = (
+        INTELLIGENT_PIPELINE_STAGES if state.pipeline_mode == "intelligent" else PIPELINE_STAGES
+    )
     restart_stage = st.selectbox(
         "Restart from stage",
-        PIPELINE_STAGES,
+        restart_stage_options,
         key=f"jh_restart_stage_{selected_job_id}",
     )
     confirm_restart = st.checkbox(
@@ -987,124 +1132,208 @@ def _load_script_preview(script_path: str) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def _render_research_stage_progress(state: Any) -> None:
+    cols = st.columns(len(INTELLIGENT_PRE_STAGES))
+    for col, stage_name in zip(cols, INTELLIGENT_PRE_STAGES):
+        rec = state.stages.get(stage_name, {})
+        st_status = str(rec.get("status") or "pending")
+        elapsed = float(rec.get("execution_time") or 0.0)
+        label = stage_name.replace("_", " ").title()
+        col.markdown(
+            f"**{html.escape(label)}**<br/>{_status_badge_html(st_status)}"
+            f"<br/><span class='ss-muted'>{elapsed:.2f}s</span>",
+            unsafe_allow_html=True,
+        )
+        err = str(rec.get("error") or "").strip()
+        if err:
+            col.caption(err)
+
+
 def _render_create_video(store: JobStore) -> None:
     _render_header(
         "Create Video",
-        "Generate an original science Short script and pause at human script approval.",
+        "Start a legacy script job or an intelligent research-grounded pipeline job.",
     )
 
     is_generating = bool(st.session_state.get("create_video_running", False))
+    mode_label = st.radio(
+        "Pipeline Mode",
+        ["Legacy (Manual Facts)", "Intelligent (Automated Research & Verification)"],
+        horizontal=True,
+        disabled=is_generating,
+        key="create_video_pipeline_mode",
+    )
+    is_intelligent = mode_label.startswith("Intelligent")
 
     topic = st.text_input(
         "Topic",
         placeholder="e.g. What if Earth suddenly stopped rotating?",
         disabled=is_generating,
     )
-    raw_facts = st.text_area(
-        "Verified Scientific Facts (one fact per line)",
-        height=160,
-        placeholder=(
-            "Earth rotates eastward at about 1,670 km/h at the equator.\n"
-            "The atmosphere and oceans carry angular momentum."
-        ),
-        disabled=is_generating,
-    )
-    model = st.selectbox(
-        "Ollama Model",
-        AVAILABLE_MODELS,
-        index=0,
-        disabled=is_generating,
-    )
 
+    raw_facts = ""
+    model = AVAILABLE_MODELS[0]
+    if not is_intelligent:
+        raw_facts = st.text_area(
+            "Verified Scientific Facts (one fact per line)",
+            height=160,
+            placeholder=(
+                "Earth rotates eastward at about 1,670 km/h at the equator.\n"
+                "The atmosphere and oceans carry angular momentum."
+            ),
+            disabled=is_generating,
+        )
+        model = st.selectbox(
+            "Ollama Model",
+            AVAILABLE_MODELS,
+            index=0,
+            disabled=is_generating,
+        )
+
+    btn_label = "Run Research & Fact Verification" if is_intelligent else "Generate Script"
     generate_clicked = st.button(
-        "Generate Script",
+        btn_label,
         type="primary",
         disabled=is_generating,
     )
 
     if generate_clicked:
-        facts = _parse_facts(raw_facts)
-        validation_error = _validate_create_inputs(topic, facts)
-        if validation_error:
-            st.error(validation_error)
+        if is_intelligent:
+            if not topic.strip():
+                st.error("Topic is required.")
+            else:
+                st.session_state["create_video_running"] = True
+                start_t = time.perf_counter()
+                try:
+                    with st.spinner("Running query planning, research, extraction, and fact verification..."):
+                        try:
+                            base_cfg = load_settings()
+                        except (OSError, ValueError, json.JSONDecodeError):
+                            base_cfg = PipelineConfig()
+                        run_cfg = replace(base_cfg, pipeline_mode="intelligent")
+                        orchestrator = PipelineOrchestrator(
+                            config=run_cfg,
+                            job_store=store,
+                        )
+                        with _pipeline_execution_lock(run_cfg.outputs_root, gpu_required=False):
+                            state = orchestrator.start(topic.strip())
+                    elapsed = round(time.perf_counter() - start_t, 2)
+                    _refresh_registry(store)
+                    st.session_state["last_created_job"] = {
+                        "job_id": state.job_id,
+                        "topic": state.topic,
+                        "status": state.status,
+                        "pipeline_mode": "intelligent",
+                        "state_path": str(orchestrator.state_path_for(state.job_id)),
+                        "verification_report_path": state.verification_report_path,
+                        "elapsed": elapsed,
+                    }
+                except (PipelineError, OSError, ValueError, RuntimeError) as exc:
+                    elapsed = round(time.perf_counter() - start_t, 2)
+                    _refresh_registry(store)
+                    st.error(f"Research pipeline failed after {elapsed:.2f}s: {exc}")
+                finally:
+                    st.session_state["create_video_running"] = False
         else:
-            st.session_state["create_video_running"] = True
-            start_t = time.perf_counter()
-            try:
-                with st.spinner(f"Generating script with {model}..."):
-                    try:
-                        base_cfg = load_settings()
-                    except (OSError, ValueError, json.JSONDecodeError):
-                        base_cfg = PipelineConfig()
-                    run_cfg = replace(base_cfg, ollama_model=model)
-                    orchestrator = PipelineOrchestrator(
-                        config=run_cfg,
-                        job_store=store,
-                    )
-                    with _pipeline_execution_lock(run_cfg.outputs_root, gpu_required=True):
-                        state = orchestrator.start(topic.strip(), facts)
-                elapsed = round(time.perf_counter() - start_t, 2)
-                _refresh_registry(store)
-                st.session_state["last_created_job"] = {
-                    "job_id": state.job_id,
-                    "topic": state.topic,
-                    "status": state.status,
-                    "script_path": state.script_path,
-                    "elapsed": elapsed,
-                    "model": model,
-                }
-            except (PipelineError, OSError, ValueError, RuntimeError) as exc:
-                elapsed = round(time.perf_counter() - start_t, 2)
-                _refresh_registry(store)
-                st.error(f"Script generation failed after {elapsed:.2f}s: {exc}")
-            finally:
-                st.session_state["create_video_running"] = False
+            facts = _parse_facts(raw_facts)
+            validation_error = _validate_create_inputs(topic, facts)
+            if validation_error:
+                st.error(validation_error)
+            else:
+                st.session_state["create_video_running"] = True
+                start_t = time.perf_counter()
+                try:
+                    with st.spinner(f"Generating script with {model}..."):
+                        try:
+                            base_cfg = load_settings()
+                        except (OSError, ValueError, json.JSONDecodeError):
+                            base_cfg = PipelineConfig()
+                        run_cfg = replace(base_cfg, ollama_model=model, pipeline_mode="legacy")
+                        orchestrator = PipelineOrchestrator(
+                            config=run_cfg,
+                            job_store=store,
+                        )
+                        with _pipeline_execution_lock(run_cfg.outputs_root, gpu_required=True):
+                            state = orchestrator.start(topic.strip(), facts)
+                    elapsed = round(time.perf_counter() - start_t, 2)
+                    _refresh_registry(store)
+                    st.session_state["last_created_job"] = {
+                        "job_id": state.job_id,
+                        "topic": state.topic,
+                        "status": state.status,
+                        "pipeline_mode": "legacy",
+                        "script_path": state.script_path,
+                        "elapsed": elapsed,
+                        "model": model,
+                    }
+                except (PipelineError, OSError, ValueError, RuntimeError) as exc:
+                    elapsed = round(time.perf_counter() - start_t, 2)
+                    _refresh_registry(store)
+                    st.error(f"Script generation failed after {elapsed:.2f}s: {exc}")
+                finally:
+                    st.session_state["create_video_running"] = False
 
     last_created = st.session_state.get("last_created_job")
     if isinstance(last_created, dict):
         status = str(last_created.get("status") or "")
-        st.success(
-            f"Script generated in {last_created.get('elapsed', 0.0):.2f}s "
-            f"with `{last_created.get('model', '')}` — "
-            f"Job `{last_created.get('job_id', '')}`"
-        )
-        st.markdown(
-            f"Status: {_status_badge_html(status)}",
-            unsafe_allow_html=True,
-        )
-
-        script_data = _load_script_preview(str(last_created.get("script_path") or ""))
-        if script_data:
-            st.subheader("Generated Script Preview")
+        if last_created.get("pipeline_mode") == "intelligent":
+            st.success(
+                f"Research & verification completed in {last_created.get('elapsed', 0.0):.2f}s — "
+                f"Job `{last_created.get('job_id', '')}`"
+            )
+            st.markdown(f"Status: {_status_badge_html(status)}", unsafe_allow_html=True)
+            state_path_raw = str(last_created.get("state_path") or "")
+            if state_path_raw and Path(state_path_raw).exists():
+                _render_research_stage_progress(load_state(Path(state_path_raw)))
+            if st.button("Go to Evidence Review"):
+                st.session_state["selected_evidence_job_id"] = str(
+                    last_created.get("job_id") or ""
+                )
+                st.session_state["pending_nav_page"] = "Evidence Review"
+                st.rerun()
+        else:
+            st.success(
+                f"Script generated in {last_created.get('elapsed', 0.0):.2f}s "
+                f"with `{last_created.get('model', '')}` — "
+                f"Job `{last_created.get('job_id', '')}`"
+            )
             st.markdown(
-                f"""
-                <div class="ss-card">
-                    <strong style="font-size:1.05rem; color:#F8FAFC;">{html.escape(str(script_data.get("title") or "Untitled Script"))}</strong>
-                    <p class="ss-muted" style="margin-top:0.35rem; margin-bottom:0.35rem;">
-                        Hook: {html.escape(str(script_data.get("hook") or "—"))}
-                    </p>
-                    <div class="ss-muted">
-                        Scenes: {len(script_data.get("scenes") or [])} &middot;
-                        Target duration: {html.escape(str(script_data.get("target_duration") or "—"))}s
-                    </div>
-                </div>
-                """,
+                f"Status: {_status_badge_html(status)}",
                 unsafe_allow_html=True,
             )
-            with st.expander("Preview Scenes", expanded=False):
-                for scene in script_data.get("scenes") or []:
-                    if not isinstance(scene, dict):
-                        continue
-                    scene_id = scene.get("scene_id", "?")
-                    narration = str(scene.get("narration") or "")
-                    st.markdown(f"**Scene {scene_id}:** {narration}")
 
-        if st.button("Go to Script Review"):
-            st.session_state["selected_script_job_id"] = str(
-                last_created.get("job_id") or ""
-            )
-            st.session_state["pending_nav_page"] = "Script Review"
-            st.rerun()
+            script_data = _load_script_preview(str(last_created.get("script_path") or ""))
+            if script_data:
+                st.subheader("Generated Script Preview")
+                st.markdown(
+                    f"""
+                    <div class="ss-card">
+                        <strong style="font-size:1.05rem; color:#F8FAFC;">{html.escape(str(script_data.get("title") or "Untitled Script"))}</strong>
+                        <p class="ss-muted" style="margin-top:0.35rem; margin-bottom:0.35rem;">
+                            Hook: {html.escape(str(script_data.get("hook") or "—"))}
+                        </p>
+                        <div class="ss-muted">
+                            Scenes: {len(script_data.get("scenes") or [])} &middot;
+                            Target duration: {html.escape(str(script_data.get("target_duration") or "—"))}s
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                with st.expander("Preview Scenes", expanded=False):
+                    for scene in script_data.get("scenes") or []:
+                        if not isinstance(scene, dict):
+                            continue
+                        scene_id = scene.get("scene_id", "?")
+                        narration = str(scene.get("narration") or "")
+                        st.markdown(f"**Scene {scene_id}:** {narration}")
+
+            if st.button("Go to Script Review"):
+                st.session_state["selected_script_job_id"] = str(
+                    last_created.get("job_id") or ""
+                )
+                st.session_state["pending_nav_page"] = "Script Review"
+                st.rerun()
 
 
 def _sync_state_and_registry(
@@ -1124,6 +1353,281 @@ def _check_comfyui_available() -> tuple[bool, str]:
         return True, f"ComfyUI reachable ({len(checkpoints)} checkpoint(s) available)"
     except ComfyUIError as exc:
         return False, str(exc)
+
+
+def _load_evidence_review_jobs(store: JobStore) -> tuple[list[dict[str, Any]], str | None]:
+    jobs, db_error = _load_jobs(store)
+    if db_error:
+        return [], db_error
+    eligible: list[dict[str, Any]] = []
+    for job in jobs:
+        st_path = Path(str(job.get("state_path") or ""))
+        if not st_path.exists():
+            continue
+        try:
+            st_data = load_state(st_path)
+        except (OSError, ValueError, json.JSONDecodeError):
+            continue
+        if st_data.pipeline_mode == "intelligent":
+            eligible.append(job)
+    return eligible, None
+
+
+def _build_evidence_decisions_from_ui(
+    claims: list[dict[str, Any]],
+    *,
+    job_id: str,
+    session_state: Mapping[str, Any] | Any,
+) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """Collect per-claim review decisions and enforce explicit verification on revisions."""
+    decisions: dict[str, dict[str, Any]] = {}
+    errors: list[str] = []
+    for claim in claims:
+        if not isinstance(claim, dict):
+            continue
+        fid = str(claim.get("fact_id") or "").strip()
+        if not fid:
+            continue
+        raw_choice = str(session_state.get(f"ev_dec_{job_id}_{fid}", "Approve"))
+        if raw_choice == "Revise":
+            revised_text = str(session_state.get(f"ev_rev_text_{job_id}_{fid}", "")).strip()
+            limitations = str(session_state.get(f"ev_rev_lim_{job_id}_{fid}", "")).strip()
+            verified_ack = bool(session_state.get(f"ev_rev_ack_{job_id}_{fid}", False))
+            if not revised_text:
+                errors.append(f"{fid}: Revised claim text cannot be empty.")
+            if not verified_ack:
+                errors.append(f"{fid}: Explicit human verification of the revised claim is required.")
+            decisions[fid] = {
+                "decision": "revise",
+                "revised_claim": revised_text,
+                "limitations": limitations,
+            }
+        elif raw_choice == "Exclude":
+            reason = str(session_state.get(f"ev_exc_reason_{job_id}_{fid}", "")).strip()
+            decisions[fid] = {
+                "decision": "exclude",
+                "reason": reason or "Excluded by human reviewer.",
+            }
+        else:
+            decisions[fid] = {
+                "decision": "approve",
+                "limitations": str(claim.get("conditions_or_limitations") or "").strip(),
+            }
+    return decisions, errors
+
+
+def _render_evidence_review(store: JobStore) -> None:
+    _render_header(
+        "Evidence Review",
+        "Inspect verified scientific claims, approve or revise evidence, and trigger script generation.",
+    )
+
+    jobs, db_error = _load_evidence_review_jobs(store)
+    if db_error:
+        st.error(f"Unable to load jobs: {db_error}")
+        return
+    if not jobs:
+        st.info("No intelligent research jobs found. Create one on the Create Video page.")
+        return
+
+    job_options = {f"{j['job_id']} — {j['topic']} [{j['status']}]": j for j in jobs}
+    labels = list(job_options.keys())
+    preselected_id = str(st.session_state.get("selected_evidence_job_id") or "")
+    default_idx = 0
+    for idx, label in enumerate(labels):
+        if job_options[label]["job_id"] == preselected_id:
+            default_idx = idx
+            break
+
+    selected_label = st.selectbox("Select Intelligent Job", labels, index=default_idx)
+    job = job_options[selected_label]
+    job_id = str(job["job_id"])
+    st.session_state["selected_evidence_job_id"] = job_id
+
+    state_path = Path(str(job["state_path"]))
+    state = load_state(state_path)
+    job_cfg = _resolve_job_config(state_path)
+
+    st.markdown(f"**Job Status:** {_status_badge_html(state.status)}", unsafe_allow_html=True)
+    _render_research_stage_progress(state)
+
+    pre_incomplete = any(
+        state.stages.get(s, {}).get("status") != "completed" for s in INTELLIGENT_PRE_STAGES
+    )
+    if pre_incomplete:
+        if st.button("Resume Research", type="primary"):
+            try:
+                orch = PipelineOrchestrator(config=job_cfg, job_store=store)
+                with _pipeline_execution_lock(job_cfg.outputs_root, gpu_required=False):
+                    orch.resume(state_path)
+            except PipelineError as exc:
+                st.warning(str(exc))
+            _refresh_registry(store)
+            st.rerun()
+        st.warning(
+            "Research and verification are not completed yet. "
+            "Click 'Resume Research' above before reviewing or approving evidence."
+        )
+        return
+
+    ver_path_raw = str(state.verification_report_path or "").strip()
+    if not ver_path_raw or not Path(ver_path_raw).exists():
+        st.warning("Verification report is not available yet.")
+        return
+
+    report = json.loads(Path(ver_path_raw).read_text(encoding="utf-8"))
+    assumptions = report.get("scenario_assumptions") or []
+    if assumptions:
+        st.subheader("Scenario Assumptions")
+        for item in assumptions:
+            st.markdown(f"- {item}")
+
+    req_ev = report.get("required_evidence") or []
+    missing_ev = report.get("missing_essential_evidence") or []
+    covered_ev = report.get("covered_required_evidence") or []
+    st.subheader("Essential Evidence Coverage")
+    if req_ev:
+        for req in req_ev:
+            is_missing = req in missing_ev
+            icon = "❌ Missing" if is_missing else "✅ Covered"
+            st.markdown(f"- **{icon}:** {req}")
+    elif covered_ev:
+        for req in covered_ev:
+            st.markdown(f"- **✅ Covered:** {req}")
+    else:
+        st.caption("No required evidence targets recorded.")
+
+    is_insufficient = report.get("status") == "insufficient_evidence" or bool(missing_ev)
+    if is_insufficient:
+        st.error(
+            "Verification reported insufficient evidence or missing essential coverage. "
+            "Approval is blocked until research covers all essential requirements."
+        )
+
+    claims = [c for c in (report.get("claims") or []) if isinstance(c, dict)]
+    grounded_claims = [c for c in claims if c.get("classification") != "hypothetical_inference"]
+    hypothetical_claims = [c for c in claims if c.get("classification") == "hypothetical_inference"]
+
+    def _render_claim_group(group_title: str, group_claims: list[dict[str, Any]]) -> None:
+        if not group_claims:
+            return
+        st.subheader(group_title)
+        for claim in group_claims:
+            fid = str(claim.get("fact_id") or "")
+            v_status = str(claim.get("verification_status") or "unsupported")
+            with st.expander(
+                f"{fid} [{claim.get('classification', '')} | {v_status}] — {claim.get('original_claim', '')[:85]}",
+                expanded=True,
+            ):
+                st.markdown(f"**Original Claim:** {claim.get('original_claim', '')}")
+                st.markdown(f"**Verification Status:** `{v_status}`")
+                if claim.get("reasoning_summary"):
+                    st.caption(f"Reasoning: {claim['reasoning_summary']}")
+                if claim.get("conditions_or_limitations"):
+                    st.info(f"Limitations: {claim['conditions_or_limitations']}")
+                st.markdown("**Supporting Quotes:**")
+                for q in claim.get("supporting_quotes") or []:
+                    st.markdown(f"> {q}")
+                src_links = [
+                    f"[{sid}]({sid})" if str(sid).startswith("http") else f"`{sid}`"
+                    for sid in (claim.get("source_ids") or [])
+                ]
+                st.markdown("**Sources:** " + (", ".join(src_links) or "None"))
+
+                default_choice = "Approve" if v_status == "supported" else "Revise"
+                options = ["Approve", "Revise", "Exclude"]
+                choice_key = f"ev_dec_{job_id}_{fid}"
+                if choice_key not in st.session_state:
+                    st.session_state[choice_key] = default_choice
+                choice = st.radio(
+                    f"Decision for {fid}",
+                    options,
+                    horizontal=True,
+                    key=choice_key,
+                )
+                if choice == "Revise":
+                    rev_default = str(
+                        claim.get("corrected_claim") or claim.get("original_claim") or ""
+                    )
+                    st.text_area(
+                        f"Revised Claim ({fid})",
+                        value=st.session_state.get(f"ev_rev_text_{job_id}_{fid}", rev_default),
+                        key=f"ev_rev_text_{job_id}_{fid}",
+                    )
+                    st.text_input(
+                        f"Applicable Limitations ({fid})",
+                        value=st.session_state.get(
+                            f"ev_rev_lim_{job_id}_{fid}",
+                            str(claim.get("conditions_or_limitations") or ""),
+                        ),
+                        key=f"ev_rev_lim_{job_id}_{fid}",
+                    )
+                    st.checkbox(
+                        f"I have verified this revised claim ({fid}) against the cited source quotes.",
+                        key=f"ev_rev_ack_{job_id}_{fid}",
+                    )
+                elif choice == "Exclude":
+                    st.text_input(
+                        f"Exclusion Reason ({fid})",
+                        key=f"ev_exc_reason_{job_id}_{fid}",
+                    )
+
+    _render_claim_group("Established Facts & Research Findings", grounded_claims)
+    _render_claim_group("Hypothetical Assumptions & Inferences", hypothetical_claims)
+
+    notes = st.text_input("Reviewer Notes (optional)", key=f"ev_notes_{job_id}")
+    col_app, col_rej = st.columns(2)
+    with col_app:
+        if st.button("Approve Selected Evidence", type="primary", disabled=is_insufficient):
+            decisions, form_errors = _build_evidence_decisions_from_ui(
+                claims,
+                job_id=job_id,
+                session_state=st.session_state,
+            )
+            if form_errors:
+                for err in form_errors:
+                    st.error(err)
+            else:
+                try:
+                    approve_evidence(
+                        state_path,
+                        decisions=decisions,
+                        notes=notes,
+                        job_store=store,
+                    )
+                    st.success("Evidence approved and bound to SHA-256 report hashes.")
+                    _refresh_registry(store)
+                    st.rerun()
+                except EvidenceReviewError as exc:
+                    st.error(str(exc))
+
+    with col_rej:
+        rej_reason = st.text_input("Rejection Reason", key=f"ev_rej_reason_{job_id}")
+        if st.button("Reject Evidence"):
+            try:
+                reject_evidence(state_path, reason=rej_reason, job_store=store)
+                st.warning("Evidence rejected.")
+                _refresh_registry(store)
+                st.rerun()
+            except EvidenceReviewError as exc:
+                st.error(str(exc))
+
+    refreshed_state = load_state(state_path)
+    if has_valid_evidence_approval(refreshed_state):
+        st.success("Evidence approval is valid and ready for script generation.")
+        if st.button("Generate Script", type="primary", key=f"ev_gen_script_{job_id}"):
+            try:
+                orch = PipelineOrchestrator(config=job_cfg, job_store=store)
+                with st.spinner("Generating evidence-grounded script..."):
+                    with _pipeline_execution_lock(job_cfg.outputs_root, gpu_required=False):
+                        orch.resume(state_path)
+                _refresh_registry(store)
+                st.session_state["selected_script_job_id"] = job_id
+                st.session_state["pending_nav_page"] = "Script Review"
+                st.rerun()
+            except PipelineError as exc:
+                _refresh_registry(store)
+                st.error(f"Script generation failed: {exc}")
 
 
 def _load_script_review_jobs(store: JobStore) -> tuple[list[dict[str, Any]], str | None]:
@@ -2760,7 +3264,14 @@ def _collect_external_attributions(
 def _compute_stage_timings(state: Any) -> tuple[list[dict[str, Any]], float]:
     rows: list[dict[str, Any]] = []
     total = 0.0
-    for stage_name, rec in (getattr(state, "stages", None) or {}).items():
+    stages = getattr(state, "stages", None) or {}
+    stage_order = (
+        INTELLIGENT_PIPELINE_STAGES
+        if getattr(state, "pipeline_mode", "legacy") == "intelligent"
+        else PIPELINE_STAGES
+    )
+    for stage_name in stage_order:
+        rec = stages.get(stage_name)
         if not isinstance(rec, dict):
             continue
         exec_t = round(float(rec.get("execution_time") or 0.0), 3)
@@ -3076,8 +3587,8 @@ def _render_settings() -> None:
     h4.metric("Disk Space", f"{health['disk_free_gb']} GB free", f"of {health['disk_total_gb']} GB")
 
     st.divider()
-    tab_llm, tab_img, tab_vid, tab_aud = st.tabs(
-        ["LLM & TTS", "Image Generation", "Video & Captions", "Audio Mix"]
+    tab_llm, tab_gemini, tab_img, tab_vid, tab_aud = st.tabs(
+        ["LLM & TTS", "Gemini", "Image Generation", "Video & Captions", "Audio Mix"]
     )
 
     with tab_llm:
@@ -3131,6 +3642,81 @@ def _render_settings() -> None:
                         st.audio(str(preview_path))
                     except (TTSError, OSError, RuntimeError) as exc:
                         st.error(f"TTS preview failed: {exc}")
+
+    with tab_gemini:
+        key_ok, key_msg = _check_gemini_api_key_status()
+        if key_ok:
+            st.success(f"Gemini API Key: {key_msg}")
+        else:
+            st.warning(f"Gemini API Key: {key_msg}")
+
+        g1, g2, g3 = st.columns(3)
+        selected_pipeline_mode = g1.selectbox(
+            "Default Pipeline Mode",
+            SUPPORTED_PIPELINE_MODES,
+            index=SUPPORTED_PIPELINE_MODES.index(current.pipeline_mode)
+            if current.pipeline_mode in SUPPORTED_PIPELINE_MODES
+            else 0,
+            key="settings_pipeline_mode",
+        )
+        tz_options = list(
+            dict.fromkeys(
+                [current.gemini_quota_reset_timezone, "UTC", "America/Los_Angeles", "Asia/Kolkata", "Europe/London"]
+            )
+        )
+        selected_reset_tz = g2.selectbox(
+            "Quota Reset Timezone",
+            tz_options,
+            index=tz_options.index(current.gemini_quota_reset_timezone),
+            key="settings_gemini_reset_tz",
+        )
+        usage_db_input = g3.text_input(
+            "Usage DB Path (optional)",
+            value=str(current.gemini_usage_db_path or ""),
+            placeholder="outputs/database/gemini_usage.db",
+            key="settings_gemini_db_path",
+        )
+
+        st.caption(
+            "Per-model local quota limits (0 = disabled). These track local requests only, not Google project-wide quota."
+        )
+        gemini_models = list(
+            dict.fromkeys([GEMINI_DEFAULT_MODEL, GEMINI_SECONDARY_MODEL, *current.gemini_model_limits.keys()])
+        )
+        raw_gemini_limits: dict[str, dict[str, int]] = {}
+        for g_model in gemini_models:
+            existing_lim = current.gemini_model_limits.get(g_model, {})
+            mc1, mc2, mc3, mc4 = st.columns([2, 1, 1, 1])
+            mc1.markdown(f"**`{g_model}`**")
+            raw_gemini_limits[g_model] = {
+                "rpm": int(
+                    mc2.number_input(
+                        "RPM",
+                        min_value=0,
+                        value=int(existing_lim.get("rpm") or 0),
+                        step=1,
+                        key=f"gem_rpm_{g_model}",
+                    )
+                ),
+                "rpd": int(
+                    mc3.number_input(
+                        "RPD",
+                        min_value=0,
+                        value=int(existing_lim.get("rpd") or 0),
+                        step=10,
+                        key=f"gem_rpd_{g_model}",
+                    )
+                ),
+                "tpm": int(
+                    mc4.number_input(
+                        "TPM",
+                        min_value=0,
+                        value=int(existing_lim.get("tpm") or 0),
+                        step=1000,
+                        key=f"gem_tpm_{g_model}",
+                    )
+                ),
+            }
 
     with tab_img:
         st.caption("4GB VRAM safe limits enforced for Stable Diffusion 1.5.")
@@ -3335,6 +3921,10 @@ def _render_settings() -> None:
                     caption_style=updated_caption,
                     audio_mix_config=updated_mix,
                     enable_sfx=enable_sfx,
+                    pipeline_mode=selected_pipeline_mode,
+                    gemini_usage_db_path=(Path(usage_db_input.strip()) if usage_db_input.strip() else None),
+                    gemini_model_limits=_build_gemini_model_limits(raw_gemini_limits),
+                    gemini_quota_reset_timezone=selected_reset_tz,
                 )
                 saved_path = save_settings(new_cfg, DEFAULT_SETTINGS_PATH)
                 st.success(f"Settings saved atomically to `{saved_path}`.")
@@ -3354,6 +3944,989 @@ def _render_settings() -> None:
             reset_settings(DEFAULT_SETTINGS_PATH)
             st.success("Settings reset to defaults.")
             st.rerun()
+
+
+def _check_gemini_api_key_status() -> tuple[bool, str]:
+    """Check Gemini API key availability without ever returning or logging the secret."""
+    try:
+        load_gemini_api_key()
+        return True, "Available (credentials/gemini_api_key.txt or GEMINI_API_KEY)"
+    except GeminiAuthError:
+        return False, "Not configured (set GEMINI_API_KEY or credentials/gemini_api_key.txt)"
+
+
+def _build_gemini_model_limits(
+    raw_limits: Mapping[str, Mapping[str, int | None]],
+) -> dict[str, dict[str, int | None]]:
+    """Convert UI 0-or-positive limits into PipelineConfig.gemini_model_limits (0 -> None/omitted)."""
+    cleaned: dict[str, dict[str, int | None]] = {}
+    for model_name, limits in raw_limits.items():
+        rpm = int(limits["rpm"]) if limits.get("rpm") and int(limits["rpm"]) > 0 else None
+        rpd = int(limits["rpd"]) if limits.get("rpd") and int(limits["rpd"]) > 0 else None
+        tpm = int(limits["tpm"]) if limits.get("tpm") and int(limits["tpm"]) > 0 else None
+        if rpm is not None or rpd is not None or tpm is not None:
+            cleaned[str(model_name)] = {"rpm": rpm, "rpd": rpd, "tpm": tpm}
+    return cleaned
+
+
+def _load_gemini_usage_snapshot(
+    config: PipelineConfig,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Load rolling 60s and daily usage summary gracefully when DB is missing or empty."""
+    db_path = config.gemini_usage_db_path or (config.outputs_root / "database" / "gemini_usage.db")
+    if not db_path.exists():
+        return None, None
+    try:
+        model_limits = {
+            m: GeminiQuotaLimits(rpm=lim.get("rpm"), rpd=lim.get("rpd"), tpm=lim.get("tpm"))
+            for m, lim in config.gemini_model_limits.items()
+        }
+        store = GeminiUsageStore(
+            db_path=db_path,
+            model_limits=model_limits,
+            reset_tz=ZoneInfo(config.gemini_quota_reset_timezone),
+        )
+        return store.get_usage_summary(), None
+    except (GeminiUsageError, sqlite3.Error, OSError, ValueError) as exc:
+        return None, str(exc)
+
+
+def _compute_remaining_quota(
+    summary: Mapping[str, Any] | None,
+    model_limits: Mapping[str, Mapping[str, int | None]],
+) -> list[dict[str, Any]]:
+    """Compute remaining locally tracked RPM/RPD/TPM quota per configured model."""
+    rolling_models = ((summary or {}).get("rolling_60s") or {}).get("by_model") or {}
+    daily_models = ((summary or {}).get("daily") or {}).get("by_model") or {}
+    rows: list[dict[str, Any]] = []
+    for model_name, limits in model_limits.items():
+        r_bucket = rolling_models.get(model_name, {})
+        d_bucket = daily_models.get(model_name, {})
+        rpm_lim = limits.get("rpm")
+        rpd_lim = limits.get("rpd")
+        tpm_lim = limits.get("tpm")
+        rpm_used = int(r_bucket.get("requests", 0))
+        rpd_used = int(d_bucket.get("requests", 0))
+        tpm_used = int(r_bucket.get("effective_tokens", r_bucket.get("total_tokens", 0)))
+        rows.append(
+            {
+                "model": model_name,
+                "rpm_limit": rpm_lim,
+                "rpm_used": rpm_used,
+                "rpm_remaining": max(0, rpm_lim - rpm_used) if rpm_lim is not None else None,
+                "rpd_limit": rpd_lim,
+                "rpd_used": rpd_used,
+                "rpd_remaining": max(0, rpd_lim - rpd_used) if rpd_lim is not None else None,
+                "tpm_limit": tpm_lim,
+                "tpm_used": tpm_used,
+                "tpm_remaining": max(0, tpm_lim - tpm_used) if tpm_lim is not None else None,
+                "blocked_local": int(d_bucket.get("blocked_local", 0)),
+            }
+        )
+    return rows
+
+
+def _render_gemini_usage() -> None:
+    _render_header(
+        "Gemini Usage",
+        "Monitor locally tracked Gemini API requests, token consumption, and configured quota limits.",
+    )
+    st.info(
+        "Note: Metrics below reflect only requests tracked locally in this workspace's SQLite usage "
+        "database (`gemini_usage.db`), not Google's actual project-wide API quota."
+    )
+
+    try:
+        cfg = load_settings(DEFAULT_SETTINGS_PATH)
+    except (OSError, ValueError, json.JSONDecodeError):
+        cfg = PipelineConfig()
+
+    summary, err = _load_gemini_usage_snapshot(cfg)
+    if err:
+        st.error(f"Unable to read Gemini usage database: {err}")
+        return
+    if summary is None:
+        st.info("No local Gemini usage database found yet. Run an intelligent research job to start tracking.")
+        return
+
+    daily = summary.get("daily") or {}
+    rolling = summary.get("rolling_60s") or {}
+    st.caption(
+        f"Quota Date: `{summary.get('quota_date', '')}` · Reset Timezone: `{summary.get('reset_timezone', 'UTC')}`"
+    )
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Daily Requests", int(daily.get("requests", 0)))
+    c2.metric("Rolling 60s Requests", int(rolling.get("requests", 0)))
+    c3.metric("Blocked Locally (Daily)", int(daily.get("blocked_local", 0)))
+    c4.metric("Unknown Token Requests", int(daily.get("unknown_token_requests", 0)))
+
+    t1, t2, t3, t4, t5 = st.columns(5)
+    t1.metric("Prompt Tokens", int(daily.get("prompt_tokens", 0)))
+    t2.metric("Completion Tokens", int(daily.get("completion_tokens", 0)))
+    t3.metric("Thinking Tokens", int(daily.get("thinking_tokens", 0)))
+    t4.metric("Confirmed Total Tokens", int(daily.get("total_tokens", 0)))
+    t5.metric("Estimated Tokens", int(daily.get("estimated_tokens", 0)))
+
+    if int(daily.get("requests", 0)) == 0 and int(daily.get("blocked_local", 0)) == 0:
+        st.info("No Gemini API attempts recorded for today.")
+
+    st.subheader("Daily Usage by Model")
+    by_model = daily.get("by_model") or {}
+    if by_model:
+        st.dataframe(
+            [{"model": k, **v} for k, v in by_model.items()],
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.caption("No per-model usage recorded today.")
+
+    st.subheader("Daily Usage by Feature")
+    by_feature = daily.get("by_feature") or {}
+    if by_feature:
+        st.dataframe(
+            [{"feature": k, **v} for k, v in by_feature.items()],
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.caption("No per-feature usage recorded today.")
+
+    st.subheader("Configured Local Quota Limits & Remaining")
+    quota_rows = _compute_remaining_quota(summary, cfg.gemini_model_limits)
+    if quota_rows:
+        st.dataframe(quota_rows, use_container_width=True, hide_index=True)
+    else:
+        st.caption("Local quota enforcement is currently disabled (no RPM/RPD/TPM limits configured).")
+
+
+def _load_youtube_upload_record(job_dir: Path) -> dict[str, Any] | None:
+    path = job_dir / "youtube_upload.json"
+    if not path.exists():
+        return None
+    return _load_script_preview(str(path))
+
+
+def _load_youtube_metadata_file(job_dir: Path) -> dict[str, Any] | None:
+    path = job_dir / "youtube_metadata.json"
+    if not path.exists():
+        return None
+    return _load_script_preview(str(path))
+
+
+def _save_youtube_metadata_atomic(
+    job_dir: Path,
+    metadata: YouTubeMetadata,
+    *,
+    synthetic_content: bool = False,
+) -> Path:
+    path = job_dir / "youtube_metadata.json"
+    payload = {
+        **metadata.to_dict(),
+        "synthetic_content": bool(synthetic_content),
+        "updated_at": utc_now_iso(),
+    }
+    _atomic_write_json(path, payload)
+    return path
+
+
+def _ensure_attributions_and_hashtags(
+    description: str,
+    *,
+    hashtags: list[str] | tuple[str, ...],
+    attributions: list[dict[str, Any]],
+) -> str:
+    """Ensure required asset attributions and hashtags are preserved in description."""
+    base = description.strip()
+    if not base:
+        return base
+
+    sections = [base]
+    missing_attrs = [
+        item
+        for item in attributions
+        if isinstance(item, dict)
+        and any(
+            val
+            and val.lower() not in base.lower()
+            for val in (
+                str(item.get("attribution") or item.get("credit") or "").strip(),
+                str(item.get("license") or "").strip(),
+            )
+        )
+    ]
+    if missing_attrs:
+        attr_block = _format_attributions_block(missing_attrs)
+        if attr_block:
+            sections.append(attr_block)
+
+    norm_hashtags = ["#Shorts"] + [
+        h if h.startswith("#") else f"#{h}"
+        for h in hashtags
+        if h.strip() and h.lstrip("#").strip().lower() != "shorts"
+    ]
+    missing_tags = [
+        h for h in norm_hashtags if h.lower() not in base.lower()
+    ]
+    if missing_tags:
+        sections.append(" ".join(dict.fromkeys(missing_tags)))
+
+    return "\n\n".join(s for s in sections if s)
+
+
+def _sync_youtube_metadata_widget_state(
+    session_state: Any,
+    job_id: str,
+    metadata: YouTubeMetadata,
+) -> None:
+    """Populate YouTube metadata editor widget keys in session_state for a specific job."""
+    session_state[f"yt_title_{job_id}"] = metadata.title
+    session_state[f"yt_desc_{job_id}"] = metadata.description
+    session_state[f"yt_tags_{job_id}"] = ", ".join(metadata.tags)
+    session_state[f"yt_hashtags_{job_id}"] = " ".join(metadata.hashtags)
+
+
+def _compute_upload_approval_binding(
+    *,
+    file_sha256: str,
+    metadata: YouTubeMetadata,
+    synthetic_content: bool,
+    made_for_kids: bool | None,
+) -> str:
+    return _sha256_json(
+        {
+            "file_sha256": file_sha256,
+            "metadata": metadata.to_dict(),
+            "synthetic_content": bool(synthetic_content),
+            "made_for_kids": made_for_kids,
+        }
+    )
+
+
+def _list_publishable_jobs(store: JobStore) -> tuple[list[dict[str, Any]], str | None]:
+    jobs, db_error = _load_jobs(store, status_filter="approved")
+    if db_error:
+        return [], db_error
+
+    publishable: list[dict[str, Any]] = []
+    for job in jobs:
+        if not _is_job_video_ready(job):
+            continue
+        state_path = Path(str(job.get("state_path") or ""))
+        if not state_path.exists():
+            continue
+        try:
+            state = load_state(state_path)
+        except (OSError, json.JSONDecodeError, KeyError, ValueError):
+            continue
+        if (
+            state.status != "approved"
+            or (state.video_review or {}).get("status") != "approved"
+            or state.stages.get("video", {}).get("status") != "completed"
+            or state.stages.get("audio_mix", {}).get("status") != "completed"
+        ):
+            continue
+        upload_rec = _load_youtube_upload_record(state_path.parent) or {}
+        enriched = dict(job)
+        enriched["upload_status"] = str(upload_rec.get("status") or "")
+        enriched["youtube_video_id"] = str(upload_rec.get("video_id") or "")
+        publishable.append(enriched)
+    return publishable, None
+
+
+def _connect_youtube_channel(
+    *,
+    force_reauth: bool = False,
+    client: YouTubeClient | None = None,
+) -> tuple[ChannelInfo | None, str | None]:
+    try:
+        yt_client = client or YouTubeClient(force_reauth=force_reauth)
+        channel = yt_client.verify_channel()
+        return channel, None
+    except (YouTubeChannelMismatchError, YouTubeAuthError) as exc:
+        return None, str(exc)
+    except (OSError, RuntimeError, ValueError) as exc:
+        return None, f"Unexpected authentication error: {exc}"
+
+
+def _list_upload_history_records(
+    pipeline_dir: Path = DEFAULT_PIPELINE_DIR,
+) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    if not pipeline_dir.exists():
+        return records
+
+    for rec_path in sorted(pipeline_dir.rglob("youtube_upload.json")):
+        rec = _load_script_preview(str(rec_path))
+        if not isinstance(rec, dict):
+            continue
+        job_dir = rec_path.parent
+        state_path = job_dir / "pipeline_state.json"
+        topic = ""
+        if state_path.exists():
+            try:
+                topic = load_state(state_path).topic
+            except (OSError, json.JSONDecodeError, KeyError, ValueError):
+                pass
+        video_id = str(rec.get("video_id") or "")
+        timestamp = str(
+            rec.get("uploaded_at")
+            or rec.get("reconciled_at")
+            or rec.get("updated_at")
+            or rec.get("started_at")
+            or ""
+        )
+        records.append(
+            {
+                "job_id": str(rec.get("job_id") or job_dir.name),
+                "title": str(rec.get("title") or topic or job_dir.name),
+                "status": str(rec.get("status") or "unknown"),
+                "video_id": video_id,
+                "uploaded_at": timestamp,
+                "privacy_status": str(
+                    rec.get("remote_privacy_status") or rec.get("privacy_status") or "private"
+                ),
+                "studio_url": f"https://studio.youtube.com/video/{video_id}/edit" if video_id else "",
+                "error": str(rec.get("error") or ""),
+                "state_path": str(state_path),
+                "remote_upload_status": str(rec.get("remote_upload_status") or ""),
+                "last_verified_at": str(rec.get("last_verified_at") or ""),
+                "reconciled": bool(rec.get("reconciled", False)),
+            }
+        )
+    records.sort(key=lambda r: r["uploaded_at"], reverse=True)
+    return records
+
+
+def _render_upload_history_section(store: JobStore) -> None:
+    st.divider()
+    st.subheader("6. Upload History & Reconciliation")
+    pipeline_dir = store.db_path.parent.parent / "pipeline"
+    if not pipeline_dir.exists():
+        pipeline_dir = DEFAULT_PIPELINE_DIR
+
+    history = _list_upload_history_records(pipeline_dir)
+    if not history:
+        st.info("No YouTube upload records found yet.")
+        return
+
+    table_rows = [
+        {
+            "Title": r["title"],
+            "Status": _format_status(r["status"]),
+            "Video ID": r["video_id"] or "—",
+            "Timestamp": r["uploaded_at"] or "—",
+            "Visibility": r["privacy_status"],
+            "Studio Link": r["studio_url"] or "—",
+        }
+        for r in history
+    ]
+    st.dataframe(
+        table_rows,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "Studio Link": st.column_config.LinkColumn("YouTube Studio"),
+        },
+    )
+
+    for rec in history:
+        jid = rec["job_id"]
+        st_path = Path(rec["state_path"])
+        label = f"{rec['title']} ({jid}) — {rec['status']}"
+        with st.expander(label, expanded=(rec["status"] in ("uncertain", "in_progress"))):
+            c1, c2, c3 = st.columns(3)
+            c1.markdown(
+                f"**Status**<br/>{_status_badge_html(rec['status'])}",
+                unsafe_allow_html=True,
+            )
+            c2.metric("Video ID", rec["video_id"] or "—")
+            c3.metric("Visibility", rec["privacy_status"])
+
+            if rec["studio_url"]:
+                st.markdown(f"[Open in YouTube Studio]({rec['studio_url']})")
+            if rec["last_verified_at"]:
+                st.caption(
+                    f"Last verified: {rec['last_verified_at']} (remote status: {rec['remote_upload_status'] or 'unknown'})"
+                )
+            if rec["error"]:
+                st.error(rec["error"])
+
+            if rec["video_id"]:
+                if st.button("Verify Upload", key=f"yt_verify_{jid}"):
+                    try:
+                        info = YouTubeUploader().verify_uploaded_video(st_path)
+                        st.success(
+                            f"Verified `{info.video_id}`: title={info.title!r}, "
+                            f"visibility={info.privacy_status}, uploadStatus={info.upload_status}"
+                        )
+                        st.rerun()
+                    except (YouTubeAuthError, YouTubeChannelMismatchError, YouTubeUploadError, OSError) as exc:
+                        st.error(f"Verification failed: {exc}")
+
+            if rec["status"] in ("uncertain", "in_progress"):
+                st.warning(
+                    "This upload has an uncertain outcome. Automatic retry is blocked. "
+                    "Inspect the video in YouTube Studio, enter its Video ID below, verify ownership/metadata, "
+                    "and explicitly confirm before reconciling."
+                )
+                manual_vid = st.text_input(
+                    "YouTube Video ID",
+                    value=rec["video_id"],
+                    key=f"yt_rec_vid_{jid}",
+                ).strip()
+
+                if st.button("Inspect Video via YouTube API", key=f"yt_rec_inspect_{jid}"):
+                    if not manual_vid:
+                        st.warning("Enter a YouTube Video ID first.")
+                    else:
+                        try:
+                            inspected = YouTubeClient().get_video_status(manual_vid)
+                            st.session_state[f"yt_rec_preview_{jid}"] = {
+                                "video_id": inspected.video_id,
+                                "channel_id": inspected.channel_id,
+                                "title": inspected.title,
+                                "privacy_status": inspected.privacy_status,
+                                "upload_status": inspected.upload_status,
+                            }
+                        except (YouTubeAuthError, YouTubeChannelMismatchError, OSError) as exc:
+                            st.session_state.pop(f"yt_rec_preview_{jid}", None)
+                            st.error(f"YouTube API inspection failed: {exc}")
+
+                preview = st.session_state.get(f"yt_rec_preview_{jid}")
+                if isinstance(preview, dict):
+                    st.info(
+                        f"YouTube API result — Channel: `{preview['channel_id']}` · "
+                        f"Title: {preview['title']!r} · Visibility: `{preview['privacy_status']}` · "
+                        f"Status: `{preview['upload_status']}`"
+                    )
+
+                human_confirm = st.checkbox(
+                    "I manually verified in YouTube Studio that this Video ID matches this exact video file "
+                    "(matching metadata alone is not proof).",
+                    key=f"yt_rec_confirm_{jid}",
+                )
+                if st.button(
+                    "Reconcile Uncertain Upload",
+                    disabled=not (manual_vid and human_confirm),
+                    key=f"yt_rec_btn_{jid}",
+                ):
+                    try:
+                        res = YouTubeUploader().reconcile_uncertain_upload(
+                            st_path,
+                            video_id=manual_vid,
+                            human_confirmed=human_confirm,
+                        )
+                        st.success(f"Reconciled upload as `{res.video_id}` ({res.privacy_status}).")
+                        st.rerun()
+                    except (YouTubeAuthError, YouTubeChannelMismatchError, YouTubeUploadError, OSError) as exc:
+                        st.error(f"Reconciliation failed: {exc}")
+
+
+def _generate_job_youtube_metadata(
+    state: Any,
+    state_path: Path,
+    *,
+    attributions: list[dict[str, Any]],
+    gemini_client: GeminiClient | None = None,
+    ollama_client: OllamaClient | None = None,
+) -> tuple[YouTubeMetadata, PipelineConfig]:
+    """Generate YouTube metadata for a legacy or intelligent job using its saved config snapshot."""
+    job_cfg = _resolve_job_config(state_path)
+    if getattr(state, "pipeline_mode", "legacy") == "intelligent":
+        if not has_valid_evidence_approval(state):
+            raise YouTubeMetadataError(
+                f"Cannot generate metadata for intelligent job '{state.job_id}': "
+                "valid human evidence approval is required."
+            )
+        if not str(state.script_path or "").strip() or not Path(str(state.script_path)).exists():
+            raise YouTubeMetadataError(
+                f"Approved script file not found for job '{state.job_id}'."
+            )
+        if gemini_client is None:
+            usage_db = job_cfg.gemini_usage_db_path or (
+                job_cfg.outputs_root / "database" / "gemini_usage.db"
+            )
+            model_limits = {
+                m: GeminiQuotaLimits(rpm=lim.get("rpm"), rpd=lim.get("rpd"), tpm=lim.get("tpm"))
+                for m, lim in job_cfg.gemini_model_limits.items()
+            }
+            usage_store = GeminiUsageStore(
+                db_path=usage_db,
+                model_limits=model_limits,
+                reset_tz=ZoneInfo(job_cfg.gemini_quota_reset_timezone),
+            )
+            gemini_client = GeminiClient(
+                usage_tracker=usage_store,
+                feature="youtube_metadata",
+                job_id=state.job_id,
+            )
+        meta = generate_youtube_metadata(
+            state.script_path,
+            attributions=attributions,
+            ollama_client=ollama_client,
+            model=job_cfg.ollama_model,
+            gemini_client=gemini_client,
+        )
+        return meta, job_cfg
+
+    meta = generate_youtube_metadata(
+        state.script_path,
+        attributions=attributions,
+        ollama_client=ollama_client,
+        model=job_cfg.ollama_model,
+    )
+    return meta, job_cfg
+
+
+def _render_youtube_publishing(store: JobStore) -> None:
+    _render_header(
+        "YouTube Publishing",
+        "Verify channel identity, edit metadata, confirm disclosures, and upload as private Shorts.",
+    )
+
+    # 1. Channel Connection
+    st.subheader("1. Channel Connection")
+    channel_info = st.session_state.get("yt_channel_info")
+    conn_col1, conn_col2, conn_col3 = st.columns([2, 1, 1])
+
+    with conn_col1:
+        if isinstance(channel_info, ChannelInfo):
+            st.markdown(
+                f"{_status_badge_html('approved')} &nbsp; "
+                f"**{html.escape(channel_info.title or 'Verified Channel')}** "
+                f"(`{html.escape(channel_info.channel_id)}`)",
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                f"{_status_badge_html('pending_video_review')} &nbsp; **Not connected**",
+                unsafe_allow_html=True,
+            )
+
+    with conn_col2:
+        connect_label = "Verify Connection" if isinstance(channel_info, ChannelInfo) else "Connect"
+        if st.button(connect_label, use_container_width=True, key="yt_connect_btn"):
+            with st.spinner("Verifying YouTube Desktop OAuth connection..."):
+                info, err = _connect_youtube_channel(force_reauth=False)
+            if err:
+                st.session_state.pop("yt_channel_info", None)
+                st.error(f"Channel verification failed: {err}")
+            elif info:
+                st.session_state["yt_channel_info"] = info
+                st.success(f"Connected to {info.title} ({info.channel_id}).")
+                st.rerun()
+
+    with conn_col3:
+        if st.button("Reauthenticate", use_container_width=True, key="yt_reauth_btn"):
+            with st.spinner("Starting localhost Desktop OAuth flow..."):
+                info, err = _connect_youtube_channel(force_reauth=True)
+            if err:
+                st.session_state.pop("yt_channel_info", None)
+                st.error(f"Reauthentication failed: {err}")
+            elif info:
+                st.session_state["yt_channel_info"] = info
+                st.success(f"Reauthenticated as {info.title} ({info.channel_id}).")
+                st.rerun()
+
+    st.divider()
+
+    # 2. Video Selection
+    st.subheader("2. Video Selection")
+    jobs, db_error = _list_publishable_jobs(store)
+    if db_error:
+        st.error(f"Could not load approved jobs: {db_error}")
+        _render_upload_history_section(store)
+        return
+
+    if not jobs:
+        st.info("No approved jobs with completed final videos are ready for publishing.")
+        _render_upload_history_section(store)
+        return
+
+    job_map = {str(job["job_id"]): job for job in jobs}
+    selected_job_id = st.selectbox(
+        "Select approved job",
+        list(job_map.keys()),
+        format_func=lambda jid: f"{job_map[jid].get('topic', 'Untitled')} ({jid})",
+        key="yt_selected_job_id",
+    )
+    selected_job = job_map[selected_job_id]
+    state_path = Path(str(selected_job.get("state_path") or ""))
+    state = load_state(state_path)
+    job_dir = state_path.parent
+    final_video_path = Path(str(state.final_video_path or ""))
+    video_meta, video_err = _probe_video_metadata(final_video_path)
+    upload_record = _load_youtube_upload_record(job_dir)
+    upload_status = str((upload_record or {}).get("status") or "")
+
+    file_sha256 = _sha256_file(final_video_path) if video_meta is not None else ""
+    v_col1, v_col2 = st.columns([1, 2], gap="large")
+    with v_col1:
+        if video_meta is not None:
+            st.markdown('<div class="ss-video-frame">', unsafe_allow_html=True)
+            st.video(str(final_video_path))
+            st.markdown("</div>", unsafe_allow_html=True)
+        else:
+            st.error(video_err or "Final video file unavailable.")
+    with v_col2:
+        if video_meta is not None:
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Duration", f"{video_meta['duration']:.2f}s")
+            m2.metric("Resolution", f"{video_meta['width']}x{video_meta['height']}")
+            m3.metric("File Size", f"{video_meta['file_size_mb']:.2f} MB")
+            st.caption(
+                f"FPS: {video_meta['fps']} · Codecs: {video_meta['video_codec']}/{video_meta['audio_codec']} · "
+                f"SHA-256: `{file_sha256[:16]}...`"
+            )
+
+        if upload_status == "completed" and upload_record:
+            vid = str(upload_record.get("video_id") or "")
+            studio_url = f"https://studio.youtube.com/video/{vid}/edit"
+            st.success(f"Already uploaded as private video `{vid}`.")
+            st.markdown(f"[Open in YouTube Studio]({studio_url})")
+        elif upload_status in ("uncertain", "in_progress"):
+            st.error(
+                f"Upload blocked: prior upload state is `{upload_status}`. "
+                "Reconcile manually in YouTube Studio before attempting any upload."
+            )
+
+    st.divider()
+
+    # 3. Metadata Editor
+    st.subheader("3. Metadata Editor")
+    img_manifest_raw = str(state.stages.get("images", {}).get("output_path") or "")
+    attributions = _collect_external_attributions(
+        state, Path(img_manifest_raw) if img_manifest_raw else None
+    )
+    job_cfg = _resolve_job_config(state_path)
+    saved_meta_raw = _load_youtube_metadata_file(job_dir) or {}
+    is_intelligent = getattr(state, "pipeline_mode", "legacy") == "intelligent"
+    gen_btn_label = (
+        "Generate Metadata with Gemini" if is_intelligent else "Generate Metadata with Ollama"
+    )
+
+    if st.button(
+        gen_btn_label,
+        disabled=(upload_status in ("completed", "uncertain", "in_progress")),
+        key=f"yt_gen_meta_{selected_job_id}",
+    ):
+        try:
+            spinner_msg = (
+                "Generating metadata with Gemini (Ollama fallback enabled)..."
+                if is_intelligent
+                else f"Generating metadata using `{job_cfg.ollama_model}`..."
+            )
+            with st.spinner(spinner_msg):
+                generated, _ = _generate_job_youtube_metadata(
+                    state,
+                    state_path,
+                    attributions=attributions,
+                )
+            _save_youtube_metadata_atomic(
+                job_dir,
+                generated,
+                synthetic_content=bool(saved_meta_raw.get("synthetic_content", True)),
+            )
+            _sync_youtube_metadata_widget_state(
+                st.session_state, selected_job_id, generated
+            )
+            st.session_state.pop(f"yt_upload_binding_{selected_job_id}", None)
+            if generated.used_fallback:
+                st.session_state[f"yt_meta_notice_{selected_job_id}"] = (
+                    "warning",
+                    f"Primary engine fell back to `{generated.engine}` ({generated.fallback_reason or 'fallback used'}).",
+                )
+            else:
+                st.session_state[f"yt_meta_notice_{selected_job_id}"] = (
+                    "success",
+                    f"Generated YouTube metadata using `{generated.engine or 'llm'}` (`{generated.model or job_cfg.ollama_model}`).",
+                )
+            st.rerun()
+        except (YouTubeMetadataError, OSError) as exc:
+            st.error(f"Metadata generation failed: {exc}")
+
+    gen_meta_info = saved_meta_raw.get("generation_metadata")
+    if isinstance(gen_meta_info, dict) and gen_meta_info.get("engine"):
+        tok_total = (gen_meta_info.get("token_usage") or {}).get("total_tokens", 0)
+        fb_note = (
+            f" · Fallback: `{gen_meta_info.get('fallback_reason', '')}`"
+            if gen_meta_info.get("fallback_used")
+            else ""
+        )
+        st.caption(
+            f"Metadata Engine: `{gen_meta_info.get('engine')}` · "
+            f"Model: `{gen_meta_info.get('model') or '—'}` · "
+            f"Tokens: {tok_total} · "
+            f"Duration: {float(gen_meta_info.get('duration_seconds') or 0.0):.2f}s{fb_note}"
+        )
+
+    meta_notice = st.session_state.pop(f"yt_meta_notice_{selected_job_id}", None)
+    if isinstance(meta_notice, tuple) and len(meta_notice) == 2:
+        level, msg = meta_notice
+        if level == "warning":
+            st.warning(msg)
+        else:
+            st.success(msg)
+
+    default_title = str(saved_meta_raw.get("title") or state.topic or "")
+    default_desc = str(saved_meta_raw.get("description") or "")
+    default_tags = ", ".join(str(t) for t in (saved_meta_raw.get("tags") or []))
+    default_hashtags = " ".join(str(h) for h in (saved_meta_raw.get("hashtags") or ["#Shorts"]))
+
+    st.session_state.setdefault(f"yt_title_{selected_job_id}", default_title)
+    st.session_state.setdefault(f"yt_desc_{selected_job_id}", default_desc)
+    st.session_state.setdefault(f"yt_tags_{selected_job_id}", default_tags)
+    st.session_state.setdefault(f"yt_hashtags_{selected_job_id}", default_hashtags)
+
+    current_title_len = len(str(st.session_state.get(f"yt_title_{selected_job_id}") or "").strip())
+    title_val = st.text_input(
+        f"Title ({current_title_len}/{MAX_TITLE_LENGTH}, target <= {PREFERRED_TITLE_LENGTH})",
+        key=f"yt_title_{selected_job_id}",
+    )
+    st.caption(f"Title length: {len(title_val.strip())}/{MAX_TITLE_LENGTH} characters")
+
+    desc_val = st.text_area(
+        "Description",
+        height=180,
+        key=f"yt_desc_{selected_job_id}",
+    )
+    st.caption(f"Description length: {len(desc_val.strip())}/{MAX_DESCRIPTION_LENGTH} characters")
+
+    t_col, h_col = st.columns(2)
+    tags_raw = t_col.text_input(
+        "Tags (comma-separated)",
+        key=f"yt_tags_{selected_job_id}",
+    )
+    parsed_tags = [t.strip() for t in tags_raw.split(",") if t.strip()]
+    t_col.caption(f"Tags length: {sum(len(t) for t in parsed_tags)}/{MAX_TAGS_TOTAL_CHARS} characters")
+
+    hashtags_raw = h_col.text_input(
+        "Hashtags (space-separated, #Shorts enforced)",
+        key=f"yt_hashtags_{selected_job_id}",
+    )
+    parsed_hashtags = [h.strip() for h in hashtags_raw.split() if h.strip()]
+
+    if attributions:
+        with st.expander("Preserved External Asset Attributions", expanded=False):
+            st.dataframe(attributions, use_container_width=True, hide_index=True)
+
+    validated_meta: YouTubeMetadata | None = None
+    meta_validation_err: str | None = None
+    try:
+        enforced_desc = _ensure_attributions_and_hashtags(
+            desc_val,
+            hashtags=parsed_hashtags,
+            attributions=attributions,
+        )
+        validated_meta = validate_youtube_metadata(
+            title=title_val,
+            description=enforced_desc,
+            tags=parsed_tags,
+            hashtags=parsed_hashtags,
+            used_fallback=bool(saved_meta_raw.get("used_fallback", False)),
+        )
+    except YouTubeMetadataError as exc:
+        meta_validation_err = str(exc)
+        st.warning(f"Metadata validation: {meta_validation_err}")
+
+    if st.button(
+        "Save Metadata",
+        disabled=(validated_meta is None),
+        key=f"yt_save_meta_{selected_job_id}",
+    ):
+        assert validated_meta is not None
+        _save_youtube_metadata_atomic(
+            job_dir,
+            validated_meta,
+            synthetic_content=bool(saved_meta_raw.get("synthetic_content", True)),
+        )
+        st.session_state.pop(f"yt_upload_binding_{selected_job_id}", None)
+        st.success("Metadata saved atomically. Re-confirm upload approval below.")
+        st.rerun()
+
+    st.divider()
+
+    # 4. Upload Approval
+    st.subheader("4. Upload Approval & Disclosures")
+    st.text_input(
+        "Visibility (fixed)",
+        value="private",
+        disabled=True,
+        key=f"yt_vis_{selected_job_id}",
+    )
+
+    kids_choice = st.radio(
+        "Audience (Made for Kids — required, no default)",
+        ("No, it's not made for kids", "Yes, it's made for kids"),
+        index=None,
+        key=f"yt_kids_{selected_job_id}",
+    )
+    made_for_kids: bool | None = (
+        None
+        if kids_choice is None
+        else (kids_choice == "Yes, it's made for kids")
+    )
+
+    synthetic_choice = st.radio(
+        "Altered or Synthetic Media Disclosure",
+        (
+            "Yes, discloses AI-generated / synthetic visuals or narration",
+            "No synthetic or altered media",
+        ),
+        index=0 if saved_meta_raw.get("synthetic_content", True) else 1,
+        key=f"yt_synth_{selected_job_id}",
+    )
+    synthetic_content = synthetic_choice.startswith("Yes")
+
+    c_sci = st.checkbox(
+        "I confirm the scientific claims and hypothetical framing are accurate.",
+        key=f"yt_c_sci_{selected_job_id}",
+    )
+    c_meta = st.checkbox(
+        "I confirm the title, description, tags, and hashtags are accurate and non-misleading.",
+        key=f"yt_c_meta_{selected_job_id}",
+    )
+    c_rights = st.checkbox(
+        "I confirm all external asset attributions, licenses, and usage rights are included.",
+        key=f"yt_c_rights_{selected_job_id}",
+    )
+
+    current_binding = (
+        _compute_upload_approval_binding(
+            file_sha256=file_sha256,
+            metadata=validated_meta,
+            synthetic_content=synthetic_content,
+            made_for_kids=made_for_kids,
+        )
+        if validated_meta is not None and file_sha256 and made_for_kids is not None
+        else ""
+    )
+    saved_binding = str(st.session_state.get(f"yt_upload_binding_{selected_job_id}") or "")
+    binding_confirmed = bool(current_binding) and saved_binding == current_binding
+
+    if st.button(
+        "Confirm Upload Approval",
+        disabled=(
+            validated_meta is None
+            or made_for_kids is None
+            or not (c_sci and c_meta and c_rights)
+        ),
+        key=f"yt_confirm_btn_{selected_job_id}",
+    ):
+        st.session_state[f"yt_upload_binding_{selected_job_id}"] = current_binding
+        st.success("Upload approval bound to current video SHA-256 and metadata.")
+        st.rerun()
+
+    if saved_binding and not binding_confirmed:
+        st.warning("Video or metadata changed since confirmation; please re-confirm upload approval.")
+
+    st.divider()
+
+    # 5. Upload Execution
+    st.subheader("5. Upload Execution")
+    is_uploading = bool(st.session_state.get("yt_upload_running", False))
+    upload_blocked = upload_status in ("completed", "uncertain", "in_progress")
+    can_upload = (
+        isinstance(channel_info, ChannelInfo)
+        and video_meta is not None
+        and validated_meta is not None
+        and made_for_kids is not None
+        and binding_confirmed
+        and not upload_blocked
+        and not is_uploading
+    )
+
+    if st.button(
+        "Upload Private Video to YouTube",
+        type="primary",
+        disabled=not can_upload,
+        key=f"yt_upload_btn_{selected_job_id}",
+    ):
+        assert validated_meta is not None
+        assert made_for_kids is not None
+        st.session_state["yt_upload_running"] = True
+        progress_bar = st.progress(0.0, text="Verifying YouTube channel and starting upload...")
+        try:
+            with _pipeline_execution_lock(
+                _outputs_root_for_state_path(state_path),
+                job_id=selected_job_id,
+                gpu_required=False,
+            ):
+                live_sha256 = _sha256_file(final_video_path)
+                live_binding = _compute_upload_approval_binding(
+                    file_sha256=live_sha256,
+                    metadata=validated_meta,
+                    synthetic_content=synthetic_content,
+                    made_for_kids=made_for_kids,
+                )
+                if not saved_binding or live_binding != saved_binding:
+                    st.session_state.pop(f"yt_upload_binding_{selected_job_id}", None)
+                    raise YouTubeUploadError(
+                        "Video file or metadata changed since approval confirmation; please re-confirm."
+                    )
+
+                verified_info, conn_err = _connect_youtube_channel(force_reauth=False)
+                if conn_err or verified_info is None:
+                    raise YouTubeAuthError(conn_err or "Channel verification failed.")
+                st.session_state["yt_channel_info"] = verified_info
+
+                _save_youtube_metadata_atomic(
+                    job_dir,
+                    validated_meta,
+                    synthetic_content=synthetic_content,
+                )
+                uploader = YouTubeUploader()
+
+                def _on_progress(fraction: float) -> None:
+                    pct = min(max(fraction, 0.0), 1.0)
+                    progress_bar.progress(pct, text=f"Uploading... {round(pct * 100)}%")
+
+                result = uploader.upload_job(
+                    state_path,
+                    title=validated_meta.title,
+                    description=validated_meta.description,
+                    tags=validated_meta.tags,
+                    upload_confirmed=True,
+                    self_declared_made_for_kids=made_for_kids,
+                    contains_synthetic_media=synthetic_content,
+                    privacy_status="private",
+                    progress_callback=_on_progress,
+                )
+                st.session_state[f"yt_last_upload_{selected_job_id}"] = {
+                    "video_id": result.video_id,
+                    "video_url": result.video_url,
+                    "privacy_status": result.privacy_status,
+                    "uploaded_at": result.uploaded_at,
+                }
+                st.rerun()
+        except (
+            YouTubeChannelMismatchError,
+            YouTubeAuthError,
+            YouTubeDuplicateUploadError,
+            YouTubeUncertainUploadError,
+            YouTubeUploadError,
+            PipelineError,
+            OSError,
+        ) as exc:
+            st.error(f"YouTube upload stopped: {exc}")
+        finally:
+            st.session_state["yt_upload_running"] = False
+
+    last_upload = st.session_state.get(f"yt_last_upload_{selected_job_id}")
+    if isinstance(last_upload, dict):
+        vid = str(last_upload.get("video_id") or "")
+        studio_url = f"https://studio.youtube.com/video/{vid}/edit"
+        st.success(
+            f"Uploaded private video `{vid}` at {last_upload.get('uploaded_at', '')}."
+        )
+        st.markdown(
+            f"[Watch (Private)]({last_upload.get('video_url', '')}) · "
+            f"[Open in YouTube Studio]({studio_url})"
+        )
+
+    _render_upload_history_section(store)
 
 
 def _render_placeholder(page_name: str) -> None:
@@ -3396,6 +4969,8 @@ def main() -> None:
         _render_overview(jobs, db_error)
     elif selected_page == "Create Video":
         _render_create_video(store)
+    elif selected_page == "Evidence Review":
+        _render_evidence_review(store)
     elif selected_page == "Script Review":
         _render_script_review(store)
     elif selected_page == "Visual Review":
@@ -3404,8 +4979,12 @@ def main() -> None:
         _render_transcription_review(store)
     elif selected_page == "Video Review":
         _render_video_review(store)
+    elif selected_page == "YouTube Publishing":
+        _render_youtube_publishing(store)
     elif selected_page == "Job History":
         _render_job_history(store)
+    elif selected_page == "Gemini Usage":
+        _render_gemini_usage()
     elif selected_page == "Settings":
         _render_settings()
     else:

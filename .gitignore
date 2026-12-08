@@ -43,3 +43,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+credentials/
+youtube_token*.json

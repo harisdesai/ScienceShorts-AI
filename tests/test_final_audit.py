@@ -331,6 +331,68 @@ class TestFinalIntegrationAudit(unittest.TestCase):
                     self.assertEqual(meta["pid"], os.getpid())
             self.assertFalse(dead_lock.exists())
 
+    def test_initial_script_failure_recovery_uses_saved_topic_and_facts(self) -> None:
+        from tests.test_pipeline import _StubScriptGenerator
+
+        dashboard = _import_dashboard()
+        with tempfile.TemporaryDirectory() as tmp:
+            outputs_root = Path(tmp) / "outputs"
+            store = JobStore(outputs_root / "database" / "jobs.db")
+            cfg = PipelineConfig(outputs_root=outputs_root, ollama_model="qwen2.5:3b")
+
+            failing_gen = MagicMock()
+            failing_gen.generate.side_effect = RuntimeError("truncated JSON")
+
+            orch_fail = PipelineOrchestrator(
+                config=cfg,
+                script_generator=failing_gen,
+                job_store=store,
+            )
+            with self.assertRaises(PipelineError):
+                orch_fail.start(
+                    "Neutron Stars",
+                    ["A teaspoon of neutron star matter weighs billions of tons."],
+                    job_id="job_script_fail",
+                )
+
+            state_path = orch_fail.state_path_for("job_script_fail")
+            failed_state = load_state(state_path)
+            self.assertEqual(failed_state.status, "failed")
+            self.assertEqual(failed_state.script_path, "")
+            self.assertEqual(
+                failed_state.facts,
+                ["A teaspoon of neutron star matter weighs billions of tons."],
+            )
+
+            # Retry regenerates script using saved topic/facts, preserves job_id, stops at pending_script_approval
+            stub_gen = _StubScriptGenerator(outputs_root / "scripts")
+            orch_retry = PipelineOrchestrator(
+                config=None,
+                script_generator=stub_gen,  # type: ignore[arg-type]
+                job_store=store,
+            )
+            recovered = dashboard._retry_failed_stage(
+                state_path, store=store, orchestrator=orch_retry
+            )
+            self.assertEqual(recovered.job_id, "job_script_fail")
+            self.assertEqual(recovered.status, "pending_script_approval")
+            self.assertEqual(recovered.stages["script"]["status"], "completed")
+            self.assertTrue(Path(recovered.script_path).is_file())
+
+            # Empty script_path with no saved facts raises clear PipelineError (never PermissionError '.')
+            legacy_sp = outputs_root / "pipeline" / "legacy_empty" / "pipeline_state.json"
+            save_state(
+                PipelineState(
+                    job_id="legacy_empty",
+                    topic="Legacy Empty",
+                    status="failed",
+                    script_path="",
+                ),
+                legacy_sp,
+            )
+            with self.assertRaises(PipelineError):
+                dashboard._retry_failed_stage(legacy_sp, store=store)
+
 
 if __name__ == "__main__":
     unittest.main()

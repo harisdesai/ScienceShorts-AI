@@ -8,6 +8,7 @@ import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from src.audio.audio_config import AudioMixConfig
 from src.images.generator import (
@@ -28,6 +29,7 @@ from src.video.transitions import (
 )
 
 DEFAULT_SETTINGS_PATH = Path("outputs") / "config" / "settings.json"
+SUPPORTED_PIPELINE_MODES: tuple[str, ...] = ("legacy", "intelligent")
 SUPPORTED_VIDEO_ENCODERS: tuple[str, ...] = ("auto", "h264_nvenc", "libx264")
 SUPPORTED_SAMPLERS: tuple[str, ...] = ("dpmpp_2m", "euler", "euler_a", "ddim")
 SUPPORTED_SCHEDULERS: tuple[str, ...] = ("karras", "normal", "simple")
@@ -78,6 +80,10 @@ class PipelineConfig:
     audio_mix_config: AudioMixConfig = field(default_factory=_default_audio_mix_config)
     allow_transcription_mismatches: bool = False
     job_db_path: Path | None = None
+    pipeline_mode: str = "legacy"
+    gemini_usage_db_path: Path | None = None
+    gemini_model_limits: dict[str, dict[str, int | None]] = field(default_factory=dict)
+    gemini_quota_reset_timezone: str = "UTC"
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize configuration to a JSON-compatible dictionary."""
@@ -116,6 +122,17 @@ class PipelineConfig:
             "audio_mix_config": asdict(self.audio_mix_config),
             "allow_transcription_mismatches": bool(self.allow_transcription_mismatches),
             "job_db_path": str(self.job_db_path) if self.job_db_path else None,
+            "pipeline_mode": self.pipeline_mode,
+            "gemini_usage_db_path": str(self.gemini_usage_db_path) if self.gemini_usage_db_path else None,
+            "gemini_model_limits": {
+                str(model): {
+                    "rpm": limits.get("rpm"),
+                    "rpd": limits.get("rpd"),
+                    "tpm": limits.get("tpm"),
+                }
+                for model, limits in self.gemini_model_limits.items()
+            },
+            "gemini_quota_reset_timezone": self.gemini_quota_reset_timezone,
         }
 
     @classmethod
@@ -172,6 +189,22 @@ class PipelineConfig:
                 data.get("allow_transcription_mismatches", defaults.allow_transcription_mismatches)
             ),
             job_db_path=Path(data["job_db_path"]) if data.get("job_db_path") else None,
+            pipeline_mode=str(data.get("pipeline_mode") or defaults.pipeline_mode),
+            gemini_usage_db_path=(
+                Path(data["gemini_usage_db_path"]) if data.get("gemini_usage_db_path") else None
+            ),
+            gemini_model_limits={
+                str(model): {
+                    k: (int(v) if v is not None else None)
+                    for k, v in limits.items()
+                    if k in ("rpm", "rpd", "tpm")
+                }
+                for model, limits in (data.get("gemini_model_limits") or {}).items()
+                if isinstance(limits, dict)
+            },
+            gemini_quota_reset_timezone=str(
+                data.get("gemini_quota_reset_timezone") or defaults.gemini_quota_reset_timezone
+            ),
         )
 
 
@@ -213,6 +246,33 @@ def validate_pipeline_config(config: PipelineConfig) -> None:
         raise ValueError(f"transition_duration must be in [0.0, 2.0], got {config.transition_duration}")
     if not (24 <= config.caption_style.font_size <= 140):
         raise ValueError(f"caption_style.font_size must be in [24, 140], got {config.caption_style.font_size}")
+    if config.pipeline_mode not in SUPPORTED_PIPELINE_MODES:
+        raise ValueError(
+            f"Unsupported pipeline_mode: {config.pipeline_mode!r} "
+            f"(expected one of {SUPPORTED_PIPELINE_MODES})"
+        )
+    if not str(config.gemini_quota_reset_timezone or "").strip():
+        raise ValueError("gemini_quota_reset_timezone must be non-empty")
+    try:
+        ZoneInfo(config.gemini_quota_reset_timezone)
+    except (ZoneInfoNotFoundError, KeyError, ValueError) as exc:
+        raise ValueError(
+            f"Invalid gemini_quota_reset_timezone: {config.gemini_quota_reset_timezone!r}"
+        ) from exc
+    if not isinstance(config.gemini_model_limits, dict):
+        raise ValueError("gemini_model_limits must be a dictionary")
+    for model_name, limits in config.gemini_model_limits.items():
+        if not isinstance(model_name, str) or not model_name.strip():
+            raise ValueError("gemini_model_limits keys must be non-empty model names")
+        if not isinstance(limits, dict):
+            raise ValueError(f"gemini_model_limits[{model_name!r}] must be a dictionary")
+        for key, val in limits.items():
+            if key not in ("rpm", "rpd", "tpm"):
+                raise ValueError(f"Unsupported quota limit key {key!r} for model {model_name!r}")
+            if val is not None and (isinstance(val, bool) or not isinstance(val, int) or val < 1):
+                raise ValueError(
+                    f"Quota limit {key!r} for model {model_name!r} must be None or a positive integer"
+                )
 
 
 def save_settings(

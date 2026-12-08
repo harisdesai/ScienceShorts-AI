@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import re
 from datetime import datetime, timezone
@@ -141,6 +142,30 @@ def _normalize_fact_ids(fact_ids: Any) -> list[str]:
     return cleaned
 
 
+def _has_excessive_repetition(text: str) -> bool:
+    """Detect repeated 3-word phrases or consecutive duplicate words in generated text."""
+    tokens = re.findall(r"[a-z0-9]+", text.lower())
+    if len(tokens) < 4:
+        return False
+
+    consecutive = 1
+    for idx in range(1, len(tokens)):
+        if tokens[idx] == tokens[idx - 1]:
+            consecutive += 1
+            if consecutive >= 4:
+                return True
+        else:
+            consecutive = 1
+
+    trigram_counts: dict[tuple[str, str, str], int] = {}
+    for idx in range(len(tokens) - 2):
+        gram = (tokens[idx], tokens[idx + 1], tokens[idx + 2])
+        trigram_counts[gram] = trigram_counts.get(gram, 0) + 1
+        if trigram_counts[gram] >= 3:
+            return True
+    return False
+
+
 def _has_scene_specific_prompt(image_prompt: str, visual_style: str) -> bool:
     """Ensure image_prompt includes scene-specific description beyond the shared visual style."""
     norm_prompt = " ".join(image_prompt.lower().split())
@@ -196,6 +221,16 @@ def _validate_raw_llm_output(
                 errors.append(
                     f"Scene {idx} 'image_prompt' must describe the specific scene, "
                     "not only the shared visual style"
+                )
+            elif _has_excessive_repetition(image_prompt):
+                errors.append(
+                    f"Scene {idx} 'image_prompt' contains excessive phrase repetition; "
+                    "keep it concise (20-40 words)"
+                )
+            elif count_words(image_prompt) > 60:
+                errors.append(
+                    f"Scene {idx} 'image_prompt' is too long ({count_words(image_prompt)} words); "
+                    "keep descriptions concise (20-40 words)"
                 )
 
             raw_fact_ids = scene.get("fact_ids")
@@ -345,6 +380,16 @@ def validate_script(
                     f"Scene {idx} 'image_prompt' must describe the specific scene, "
                     "not only the shared visual style"
                 )
+            elif _has_excessive_repetition(image_prompt):
+                errors.append(
+                    f"Scene {idx} 'image_prompt' contains excessive phrase repetition; "
+                    "keep it concise (20-40 words)"
+                )
+            elif count_words(image_prompt) > 60:
+                errors.append(
+                    f"Scene {idx} 'image_prompt' is too long ({count_words(image_prompt)} words); "
+                    "keep descriptions concise (20-40 words)"
+                )
 
             fact_ids = scene.get("fact_ids")
             if not isinstance(fact_ids, list) or not fact_ids:
@@ -418,17 +463,19 @@ def _build_prompt(
         "Requirements:\n"
         "1. For each scene, set 'fact_ids' to a non-empty list of the exact fact IDs "
         "(e.g. [\"F1\"]) that support that scene's narration.\n"
-        "2. For each scene, write a unique, scene-specific 'image_prompt' describing the concrete "
-        f"subject, action, and setting of that scene, combined with this shared style: \"{visual_style}\".\n"
+        "2. For each scene, write a unique, concise 'image_prompt' of 20-40 words describing "
+        f"the concrete subject, action, and setting, combined with this shared style: \"{visual_style}\". "
+        "Never repeat phrases.\n"
         "3. Provide a concise YouTube Shorts 'title', 'description', and 4-6 relevant 'hashtags' "
         "starting with '#'.\n"
     )
     if feedback:
         prompt += (
-            "\nPREVIOUS ATTEMPT FAILED VALIDATION. Fix ALL of these issues:\n"
+            "\nPREVIOUS ATTEMPT FAILED VALIDATION. Follow these stricter rules:\n"
             f"{feedback}\n"
             f"Target ~{TARGET_WORDS} total narration words ({MIN_WORDS}-{MAX_WORDS} acceptable), "
-            "use only valid fact IDs, and ensure every 'image_prompt' describes its specific scene.\n"
+            "use only valid fact IDs, keep every 'image_prompt' concise (20-40 words) with NO repeated phrases, "
+            "and return complete, valid JSON.\n"
         )
     return prompt
 
@@ -470,13 +517,13 @@ class ScriptGenerator:
             "You are a science YouTube Shorts scriptwriter. "
             "Follow the JSON schema strictly. Use ONLY the provided verified facts for narration, "
             "reference supporting fact_ids for every scene, keep total narration around 100 words "
-            "(80-120 words), and write a distinct scene-specific image_prompt for each scene."
+            "(80-120 words), and write a distinct, concise 20-40 word image_prompt for each scene without repeating phrases."
         )
 
         feedback: str | None = None
         last_error: Exception | None = None
 
-        for attempt in range(2):
+        for attempt in range(3):
             prompt = _build_prompt(
                 topic=topic,
                 verified_facts=verified_facts,
@@ -489,7 +536,12 @@ class ScriptGenerator:
                     schema=LLM_SCRIPT_SCHEMA,
                     system=system_prompt,
                     model=selected_model,
-                    options={"temperature": 0.3, "num_predict": 1200},
+                    options={
+                        "temperature": 0.4,
+                        "repeat_penalty": 1.2,
+                        "repeat_last_n": 128,
+                        "num_predict": 1200,
+                    },
                 )
                 _validate_raw_llm_output(
                     raw,
@@ -506,10 +558,12 @@ class ScriptGenerator:
                 return script, validation, saved_path
             except (OllamaResponseError, ScriptValidationError) as exc:
                 last_error = exc
-                if attempt == 0:
-                    feedback = str(exc)
+                if attempt < 2:
+                    feedback = str(exc)[:300]
                     continue
                 raise
+            finally:
+                gc.collect()
 
         assert last_error is not None  # pragma: no cover
         raise last_error
