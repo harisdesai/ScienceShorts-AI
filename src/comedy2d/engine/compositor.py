@@ -4,6 +4,7 @@ import math
 from bisect import bisect_right
 from .animator import evaluate_poses
 from .faces import evaluate_face
+from .effects import evaluate_effects, draw_effects
 from .interactions import resolve_props, hand_targets, prop_anchor
 from .camera import evaluate_camera, apply_camera
 from .captions import caption_at, draw_caption
@@ -68,6 +69,9 @@ class FrameCompositor:
                            angle_deg=p.angle_deg, mouth_open=p.mouth_open, t=seconds, limbs=p.limbs, targets=targets, face=face)
         for p in props:
             if p.attached_to: prop(p)
+        line = self.timeline.lines[timing.beat_index]
+        effects = evaluate_effects(beat, poses, props, t, line.beat_end_sec-line.start_sec)
+        draw_effects(surface, effects)
         focus_points = []
         for contact in beat.contacts:
             if contact.start <= t <= contact.end:
