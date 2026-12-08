@@ -24,7 +24,7 @@ def save(path, state):
     temp.replace(path)
 
 
-def run_batch(package, output_root, cache_dir, *, render=None):
+def run_batch(package, output_root, cache_dir, *, render=None, should_stop=None):
     with Path(package).open('rb') as stream:
         raw = stream.read(MAX_PACKAGE_BYTES + 1)
     if len(raw) > MAX_PACKAGE_BYTES:
@@ -57,6 +57,8 @@ def run_batch(package, output_root, cache_dir, *, render=None):
             from .renderer import render_episode
             render = render_episode
         for entry in payload['episodes']:
+            if should_stop is not None and should_stop():
+                break
             key = str(entry['number'])
             output = folder / f'episode_{entry["number"]:03d}.mp4'
             record = state['episodes'][key]

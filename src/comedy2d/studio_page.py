@@ -2,13 +2,16 @@
 from pathlib import Path
 import streamlit as st
 from .studio import import_package, inspect_production
-from .engine.batch import run_batch
+from .worker import launch, status, cancel
+import time
 
 REGISTRY = Path('outputs/series_packages')
 OUTPUT = Path('outputs/series')
 CACHE = Path('outputs/cache/comedy2d/engine_tts')
+WORKER = Path('outputs/series_worker')
 
 
+@st.fragment(run_every=2)
 def render_series_studio():
     st.header('Series Studio')
     st.caption('Import, render, resume and preview a complete animated season locally.')
@@ -39,13 +42,31 @@ def render_series_studio():
         st.warning('Series is locked by a producer. If interrupted, confirm the producer has exited before manually removing its .production.lock file.')
     if st.button('Refresh status'):
         st.rerun()
-    if st.button('Render / resume series', disabled=locked or complete == len(rows), type='primary'):
+    worker, busy = status(WORKER)
+    if worker:
+        elapsed = max(0, int(worker.get('finished', time.time()) - worker.get('started', time.time())))
+        st.caption(f"Worker: {worker.get('status')} | {elapsed}s | {Path(worker.get('package', '')).stem}")
+        if worker.get('error'):
+            st.error(worker['error'])
+    if busy:
+        st.info('Background production active. Stop waits for the current episode.')
+        if st.button('Stop after current episode', disabled=(WORKER / 'cancel').exists()):
+            cancel(WORKER)
+            st.rerun(scope='fragment')
+        if (WORKER / 'cancel').exists():
+            st.caption('Stop requested.')
+    if st.button('Render / resume series', disabled=busy or locked or complete == len(rows), type='primary'):
         try:
-            with st.spinner('Rendering sequentially. Keep this dashboard session open.'):
-                run_batch(package, OUTPUT, CACHE)
-            st.rerun()
+            launch(package, WORKER, OUTPUT, CACHE)
+            st.rerun(scope='fragment')
         except Exception as exc:
-            st.error(f'Production stopped: {exc}. Refresh and resume after correcting the problem.')
+            st.error(f'Cannot start production: {exc}')
+    log = WORKER / 'worker.log'
+    if log.exists():
+        with st.expander('Worker log (last 8 KiB)'):
+            with log.open('rb') as stream:
+                stream.seek(max(0, log.stat().st_size - 8192))
+                st.code(stream.read().decode('utf-8', errors='replace'))
     ready = [r for r in rows if r['status'] == 'completed']
     if ready:
         selected = st.selectbox('Preview verified episode', ready, format_func=lambda r: f"{r['number']:03d} — {r['title']}")
