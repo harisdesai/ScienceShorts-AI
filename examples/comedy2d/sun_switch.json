@@ -38,7 +38,7 @@
           "kind": "sun_breaker",
           "state": "on",
           "x": 0.5,
-          "y": 0.33,
+          "y": 0.51,
           "scale": 0.8,
           "attached_to": ""
         }
@@ -63,7 +63,7 @@
         {
           "character": "Bro",
           "expression": "smug_ram",
-          "x": 0.3,
+          "x": 0.39,
           "y": 0.61,
           "scale": 1.05
         },
@@ -90,7 +90,7 @@
           "kind": "sun_breaker",
           "state": "on",
           "x": 0.5,
-          "y": 0.33,
+          "y": 0.51,
           "scale": 0.8,
           "attached_to": ""
         }
@@ -113,8 +113,17 @@
       "sfx": [
         {
           "name": "clunk",
-          "at": 0.65,
+          "at": 0.8,
           "volume": 0.45
+        }
+      ],
+      "contacts": [
+        {
+          "character": "Bro",
+          "prop_id": "switch",
+          "hand": "right",
+          "start": 0.1,
+          "end": 0.99
         }
       ]
     },
@@ -155,7 +164,7 @@
           "kind": "sun_breaker",
           "state": "off",
           "x": 0.5,
-          "y": 0.33,
+          "y": 0.51,
           "scale": 0.8,
           "attached_to": ""
         }
@@ -213,7 +222,7 @@
           "kind": "sun_breaker",
           "state": "off",
           "x": 0.5,
-          "y": 0.33,
+          "y": 0.51,
           "scale": 0.8,
           "attached_to": ""
         },
@@ -290,7 +299,7 @@
           "kind": "sun_breaker",
           "state": "off",
           "x": 0.5,
-          "y": 0.33,
+          "y": 0.51,
           "scale": 0.8,
           "attached_to": ""
         },
@@ -373,7 +382,7 @@
           "kind": "sun_breaker",
           "state": "broken",
           "x": 0.5,
-          "y": 0.33,
+          "y": 0.51,
           "scale": 0.8,
           "attached_to": ""
         },
@@ -449,7 +458,7 @@
           "kind": "sun_breaker",
           "state": "broken",
           "x": 0.5,
-          "y": 0.33,
+          "y": 0.51,
           "scale": 0.8,
           "attached_to": ""
         },

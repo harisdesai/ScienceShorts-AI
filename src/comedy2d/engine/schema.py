@@ -50,10 +50,13 @@ EPISODE_JSON_SCHEMA = obj(
         actions=arr(obj(character=enum(CHARACTERS), action=enum(ACTIONS), start=num(0, 1), end=num(0, 1), intensity=num(0, 1)), 0, 12),
         props=arr(obj(id=string(32), kind=enum(PROPS), state=enum(sorted({s for states in PROP_STATES.values() for s in states})), x=num(0, 1), y=num(0, 1), scale=num(.1, 2), attached_to=enum(('', *CHARACTERS))), 0, 10),
         prop_changes=arr(obj(prop_id=string(32), state=enum(sorted({s for states in PROP_STATES.values() for s in states})), at=num(0, 1)), 0, 12),
+        contacts=arr(obj(character=enum(CHARACTERS[:2]), prop_id=string(32), hand=enum(("left", "right")), start=num(0,1), end=num(0,1)), 0, 6),
         camera=obj(mode=enum(CAMERAS), targets=arr(enum(CHARACTERS), 0, 3), intensity=num(0, 1)),
         sfx=arr(obj(name=enum(SFX), at=num(0, 1), volume=num(0, 1)), 0, 8),
     ), 3, 12),
 )
+
+EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["required"].remove("contacts")
 
 _CODE = re.compile(r'```|\b(?:exec|eval|__import__|compile)\s*\(|\b(?:os|subprocess|bpy)\s*\.', re.I)
 _ID = re.compile(r'[a-zA-Z][a-zA-Z0-9_]{0,31}\Z')
@@ -68,7 +71,8 @@ def _check(value, spec, path):
         missing = set(spec['required']) - value.keys()
         extra = value.keys() - spec['properties'].keys()
         if missing or extra: fail(path, f'missing={sorted(missing)} unknown={sorted(map(str, extra))}')
-        for key, child in spec['properties'].items(): _check(value[key], child, f'{path}.{key}')
+        for key, child in spec['properties'].items():
+            if key in value: _check(value[key], child, f'{path}.{key}')
     elif kind == 'array':
         if not isinstance(value, list) or not spec['minItems'] <= len(value) <= spec['maxItems']: fail(path, 'invalid array or length')
         for i, item in enumerate(value): _check(item, spec['items'], f'{path}[{i}]')
@@ -130,6 +134,14 @@ class SfxCueSpec:
     volume: float
 
 @dataclass(frozen=True)
+class ContactSpec:
+    character: str
+    prop_id: str
+    hand: str
+    start: float
+    end: float
+
+@dataclass(frozen=True)
 class BeatSpec:
     dialogue: DialogueSpec
     background: str
@@ -139,6 +151,7 @@ class BeatSpec:
     prop_changes: tuple[PropChange, ...]
     camera: CameraSpec
     sfx: tuple[SfxCueSpec, ...]
+    contacts: tuple[ContactSpec, ...] = ()
 
 @dataclass(frozen=True)
 class Comedy2DEpisode:
@@ -176,9 +189,16 @@ def validate_episode(payload: dict[str, Any]) -> Comedy2DEpisode:
             key = (c['prop_id'], c['at'])
             if key in seen: fail(path, 'conflicting prop changes')
             seen.add(key)
+        contacts = b.get('contacts', [])
+        for j, c in enumerate(contacts):
+            if c['character'] not in actors or props.get(c['prop_id']) != 'sun_breaker' or c['start'] >= c['end']:
+                fail(path, 'invalid contact (currently only human arms and sun breaker supported)')
+            if any(p['id'] == c['prop_id'] and p['attached_to'] for p in b['props']): fail(path, 'contact target must be stationary')
+            for prev in contacts[:j]:
+                if (c['character'], c['hand']) == (prev['character'], prev['hand']) and max(c['start'],prev['start']) < min(c['end'],prev['end']): fail(path, 'conflicting contacts')
         cam = b['camera']; targets = cam['targets']
         if len(set(targets)) != len(targets) or not set(targets) <= actors: fail(path, 'invalid camera targets')
         expected = {'closeup': 1, 'two_shot': 2}.get(cam['mode'])
         if expected is not None and len(targets) != expected: fail(path, 'wrong camera target count')
-        beats.append(BeatSpec(DialogueSpec(**b['dialogue']), b['background'], tuple(ActorPose(**a) for a in b['actors']), tuple(ActionSpec(**a) for a in b['actions']), tuple(PropSpec(**p) for p in b['props']), tuple(PropChange(**c) for c in b['prop_changes']), CameraSpec(cam['mode'], tuple(targets), cam['intensity']), tuple(SfxCueSpec(**s) for s in b['sfx'])))
+        beats.append(BeatSpec(DialogueSpec(**b['dialogue']), b['background'], tuple(ActorPose(**a) for a in b['actors']), tuple(ActionSpec(**a) for a in b['actions']), tuple(PropSpec(**p) for p in b['props']), tuple(PropChange(**c) for c in b['prop_changes']), CameraSpec(cam['mode'], tuple(targets), cam['intensity']), tuple(SfxCueSpec(**s) for s in b['sfx']), tuple(ContactSpec(**c) for c in contacts)))
     return Comedy2DEpisode(payload['title'], tuple(beats))

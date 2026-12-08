@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import math
 from bisect import bisect_right
 from .animator import evaluate_poses
-from .interactions import resolve_props
+from .interactions import resolve_props, hand_targets
 from .camera import evaluate_camera, apply_camera
 from .captions import caption_at, draw_caption
 
@@ -62,7 +62,7 @@ class FrameCompositor:
         for p in poses:
             draw_character(surface, character=p.character, x=p.x*1080, y=p.y*1920,
                            scale=p.scale, expression=p.expression, squash=p.squash,
-                           angle_deg=p.angle_deg, mouth_open=p.mouth_open, t=seconds, limbs=p.limbs)
+                           angle_deg=p.angle_deg, mouth_open=p.mouth_open, t=seconds, limbs=p.limbs, targets=hand_targets(beat,p,props,t))
         for p in props:
             if p.attached_to: prop(p)
         surface = apply_camera(surface, evaluate_camera(beat.camera, poses, t))

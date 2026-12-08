@@ -4,6 +4,7 @@ import math
 from types import MappingProxyType
 import pygame
 from .schema import CHARACTERS, EXPRESSIONS
+from .interactions import solve_arm
 
 OUTLINE = (16, 18, 28)
 WHITE = (248, 250, 255)
@@ -21,6 +22,7 @@ def _draw_character(
     t: float,
     font_badge: pygame.font.Font,
     limbs=(0.,0.,0.,0.),
+    targets=None,
 ) -> None:
     sx, sy = scale * squash[0], scale * squash[1]
     body_h = int(235 * sy)
@@ -82,6 +84,13 @@ def _draw_character(
         end_pt = (end_pt[0], end_pt[1]+int(offset*sy))
         shoulder = (x + ax_sign * int(44*sx), arm_y)
         elbow = ((shoulder[0]+end_pt[0])//2 + ax_sign*int(20*sx), (shoulder[1]+end_pt[1])//2+int(18*sy))
+        target = (targets or {}).get('left' if ax_sign == -1 else 'right')
+        if target:
+            u,v,w = target
+            desired = (end_pt[0]*(1-w)+(x+u)*w,end_pt[1]*(1-w)+(y+v)*w)
+            ik_elbow,ik_hand = solve_arm(shoulder,desired,90*scale,ax_sign)
+            elbow = tuple(round(a*(1-w)+b*w) for a,b in zip(elbow,ik_elbow))
+            end_pt = tuple(round(a*(1-w)+b*w) for a,b in zip(end_pt,ik_hand))
         pygame.draw.lines(surf, OUTLINE, False, (shoulder,elbow,end_pt), lw)
         pygame.draw.circle(surf, OUTLINE, elbow, lw//2)
         hr = max(12, int(22 * sx))
@@ -246,7 +255,7 @@ def _draw_demon(
 
 CHARACTER_REGISTRY = MappingProxyType({"Bro": _draw_character, "Dude": _draw_character, "Demon": _draw_demon})
 
-def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle_deg=0.0, expression="deadpan", mouth_open=0.0, t=0.0, bunny_ears=False, font_badge=None, limbs=(0.,0.,0.,0.)):
+def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle_deg=0.0, expression="deadpan", mouth_open=0.0, t=0.0, bunny_ears=False, font_badge=None, limbs=(0.,0.,0.,0.), targets=None):
     """Draw at a pixel anchor; preserve the original artwork's anchor convention.
 
     Demon squash is applied to its sprite; human squash uses original geometry.
@@ -272,7 +281,7 @@ def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle
         if font_badge is None:
             if not pygame.font.get_init(): pygame.font.init()
             font_badge = pygame.font.Font(None, max(12,round(44*scale)))
-        _draw_character(sprite,kind=character,x=radius,y=radius,scale=scale,squash=squash,expression=expression,mouth_open=mouth_open,t=t,font_badge=font_badge,limbs=limbs)
+        _draw_character(sprite,kind=character,x=radius,y=radius,scale=scale,squash=squash,expression=expression,mouth_open=mouth_open,t=t,font_badge=font_badge,limbs=limbs,targets=targets)
     if angle_deg: sprite = pygame.transform.rotate(sprite,angle_deg)
     rect = sprite.get_rect(center=(round(x),round(y)))
     return dest.blit(sprite,rect)
