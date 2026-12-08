@@ -46,6 +46,7 @@ EPISODE_JSON_SCHEMA = obj(
     title=string(100),
     beats=arr(obj(
         dialogue=obj(speaker=enum(SPEAKERS), text=string(240)),
+        silent_duration_sec=num(.2, 5),
         background=enum(BACKGROUNDS),
         actors=arr(obj(character=enum(CHARACTERS), expression=enum(EXPRESSIONS), x=num(0, 1), y=num(0, 1), scale=num(.25, 2)), 1, 3),
         actions=arr(obj(character=enum(CHARACTERS), action=enum(ACTIONS), start=num(0, 1), end=num(0, 1), intensity=num(0, 1)), 0, 12),
@@ -57,7 +58,8 @@ EPISODE_JSON_SCHEMA = obj(
     ), 1, 32),
 )
 
-EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["required"].remove("contacts")
+for optional in ("contacts", "dialogue", "silent_duration_sec"):
+    EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["required"].remove(optional)
 EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["properties"]["contacts"]["items"]["required"].remove("anchor")
 
 _CODE = re.compile(r'```|\b(?:exec|eval|__import__|compile)\s*\(|\b(?:os|subprocess|bpy)\s*\.', re.I)
@@ -155,6 +157,7 @@ class BeatSpec:
     camera: CameraSpec
     sfx: tuple[SfxCueSpec, ...]
     contacts: tuple[ContactSpec, ...] = ()
+    silent_duration_sec: float = 0.
 
 @dataclass(frozen=True)
 class Comedy2DEpisode:
@@ -163,15 +166,17 @@ class Comedy2DEpisode:
 
 
 def validate_episode(payload: dict[str, Any]) -> Comedy2DEpisode:
-    """Parse untrusted JSON data. Each beat has one spoken line and a complete scene snapshot."""
+    """Parse untrusted JSON data. Each beat has dialogue or an explicit silent duration and a complete scene snapshot."""
     _check(payload, EPISODE_JSON_SCHEMA, 'episode')
     beats = []
     for i, b in enumerate(payload['beats']):
         path = f'beats[{i}]'
         actors = {a['character'] for a in b['actors']}
         if len(actors) != len(b['actors']): fail(path, 'duplicate actor')
-        speaker = b['dialogue']['speaker']
-        if speaker != 'System' and speaker not in actors: fail(path, 'speaker not in scene')
+        if ('dialogue' in b) == ('silent_duration_sec' in b): fail(path, 'provide exactly one of dialogue or silent_duration_sec')
+        dialogue = DialogueSpec(**b['dialogue']) if 'dialogue' in b else DialogueSpec('', '')
+        speaker = dialogue.speaker
+        if speaker and speaker != 'System' and speaker not in actors: fail(path, 'speaker not in scene')
         for a in b['actors']:
             if (a['expression'] in ('scary', 'terrified')) != (a['character'] == 'Demon'): fail(path, 'expression incompatible with character')
         for j, a in enumerate(b['actions']):
@@ -204,5 +209,5 @@ def validate_episode(payload: dict[str, Any]) -> Comedy2DEpisode:
         if len(set(targets)) != len(targets) or not set(targets) <= actors: fail(path, 'invalid camera targets')
         expected = {'closeup': 1, 'two_shot': 2}.get(cam['mode'])
         if expected is not None and len(targets) != expected: fail(path, 'wrong camera target count')
-        beats.append(BeatSpec(DialogueSpec(**b['dialogue']), b['background'], tuple(ActorPose(**a) for a in b['actors']), tuple(ActionSpec(**a) for a in b['actions']), tuple(PropSpec(**p) for p in b['props']), tuple(PropChange(**c) for c in b['prop_changes']), CameraSpec(cam['mode'], tuple(targets), cam['intensity']), tuple(SfxCueSpec(**s) for s in b['sfx']), tuple(ContactSpec(**c) for c in contacts)))
+        beats.append(BeatSpec(dialogue, b['background'], tuple(ActorPose(**a) for a in b['actors']), tuple(ActionSpec(**a) for a in b['actions']), tuple(PropSpec(**p) for p in b['props']), tuple(PropChange(**c) for c in b['prop_changes']), CameraSpec(cam['mode'], tuple(targets), cam['intensity']), tuple(SfxCueSpec(**s) for s in b['sfx']), tuple(ContactSpec(**c) for c in contacts), b.get("silent_duration_sec", 0.)))
     return Comedy2DEpisode(payload['title'], tuple(beats))

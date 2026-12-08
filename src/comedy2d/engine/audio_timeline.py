@@ -28,7 +28,7 @@ class TimedLine:
     start_sec: float
     end_sec: float
     duration_sec: float
-    audio_path: Path
+    audio_path: Path | None
     rms_envelope: tuple[float, ...]
     beat_end_sec: float
 
@@ -93,6 +93,13 @@ def synthesize_timeline(episode: Comedy2DEpisode, cache_dir: Path, *,
     try:
         for i, beat in enumerate(episode.beats):
             speaker, text = beat.dialogue.speaker, beat.dialogue.text
+            if beat.silent_duration_sec:
+                end = cursor + beat.silent_duration_sec
+                lines.append(TimedLine(i, "", "", cursor, cursor, 0., None, (), end))
+                cursor = end
+                if cursor > MAX_DURATION_SEC:
+                    raise AudioTimelineError(f"Episode exceeds {MAX_DURATION_SEC}s at beat {i+1}")
+                continue
             voice, speed, _ = SPEAKER_CONFIG[speaker]
             path = cache_path(cache_dir, text, voice, speed, model_identity)
             try:
@@ -126,5 +133,5 @@ def synthesize_timeline(episode: Comedy2DEpisode, cache_dir: Path, *,
         if tts is not None:
             tts.release()
     if cursor < MIN_DURATION_SEC:
-        raise AudioTimelineError(f'Episode is {cursor:.2f}s; add meaningful dialogue to reach {MIN_DURATION_SEC}s')
+        raise AudioTimelineError(f'Episode is {cursor:.2f}s; add meaningful action or dialogue to reach {MIN_DURATION_SEC}s')
     return AudioTimeline(tuple(lines), cursor, max(gaps, default=0.), fps)

@@ -56,6 +56,10 @@ def mix_audio(episode: Comedy2DEpisode, timeline: AudioTimeline, output_path: Pa
     effects = np.zeros_like(voice)
     duck = np.ones_like(voice)
     for line in timeline.lines:
+        if line.audio_path is None:
+            if line.speaker or line.text or line.duration_sec != 0:
+                raise ValueError("Missing dialogue WAV")
+            continue
         samples,rate = sf.read(str(line.audio_path),dtype='float32',always_2d=True)
         if rate <= 0 or not len(samples) or not np.isfinite(samples).all():
             raise ValueError('Invalid dialogue WAV')
