@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import math
 from .schema import BeatSpec
-from .animator import MotionPose
+from .animator import MotionPose, evaluate_poses
 
 @dataclass(frozen=True)
 class ResolvedProp:
@@ -44,6 +44,24 @@ def resolve_props(beat: BeatSpec, poses: tuple[MotionPose, ...], progress: float
             x = actor.x * width + dx * math.cos(angle) + dy * math.sin(angle)
             y = actor.y * height - dx * math.sin(angle) + dy * math.cos(angle)
             scale = max(.1, min(2., scale * actor.scale))
+        attached = prop.attached_to
+        if prop.floor_y is not None:
+            half = {'computer':215,'error_popup':85,'time_machine':210,'portal':220,'sun_breaker':180,'ice_block':310,'penguin':52.5,'phone_sun':220,'ring_light':412.5,'closet_lock':400,'bunny_ears':75}[prop.kind]
+            y = prop.floor_y*height-half*scale
+        if prop.carrier and progress >= prop.pickup_at:
+            def carry_center(actor):
+                a = math.radians(actor.angle_deg)
+                dx,dy = 110*actor.scale,-100*actor.scale
+                return actor.x*width+dx*math.cos(a)+dy*math.sin(a), actor.y*height-dx*math.sin(a)+dy*math.cos(a)+160*scale
+            q = min(progress,prop.release_at)
+            actor = actors[prop.carrier] if progress < prop.release_at else next(p for p in evaluate_poses(beat,q) if p.character==prop.carrier)
+            cx,cy = carry_center(actor)
+            w = min(1.,(q-prop.pickup_at)/min(.12,(prop.release_at-prop.pickup_at)/2))
+            x,y = x+(cx-x)*w,y+(cy-y)*w
+            if progress < prop.release_at: attached = prop.carrier
+            elif prop.floor_y is not None:
+                drop = min(1.,(progress-prop.release_at)/.15)
+                y += (prop.floor_y*height-220*scale-y)*drop*drop
         lever = None
         if prop.kind == 'sun_breaker' and state != 'broken':
             lever = 0. if state == 'on' else 1.
@@ -58,7 +76,7 @@ def resolve_props(beat: BeatSpec, poses: tuple[MotionPose, ...], progress: float
                         lever = q if previous == 'on' else 1-q
                         break
                 previous = change.state
-        result.append(ResolvedProp(prop.id, prop.kind, state, x, y, scale, prop.attached_to, lever))
+        result.append(ResolvedProp(prop.id, prop.kind, state, x, y, scale, attached, lever))
     return tuple(result)
 
 
@@ -101,4 +119,12 @@ def hand_targets(beat, pose, props, progress):
         q = (progress-c.start)/(c.end-c.start)
         weight = min(1.,q*5,(1-q)*5)
         result[c.hand] = (u,v,weight)
+    for spec in beat.props:
+        if spec.carrier == pose.character and spec.pickup_at <= progress < spec.release_at:
+            p = next(p for p in props if p.id==spec.id)
+            anchor = prop_anchor(p,'grip')
+            if anchor is None: continue
+            dx,dy = anchor[0]-pose.x*1080,anchor[1]-pose.y*1920
+            a = math.radians(pose.angle_deg)
+            result['right'] = (dx*math.cos(a)-dy*math.sin(a),dx*math.sin(a)+dy*math.cos(a),1.)
     return result

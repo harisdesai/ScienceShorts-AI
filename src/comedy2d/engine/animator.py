@@ -1,5 +1,5 @@
 """Deterministic, beat-relative sprite motion; no rendering dependencies."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from .schema import BeatSpec, ACTIONS
 
@@ -101,4 +101,13 @@ def evaluate_poses(beat: BeatSpec, progress: float, *, mouth_open: float = 0.0) 
             (clamp(1+sx,.5,1.5),clamp(1+sy,.5,1.5)), angle+base_angle,
             mouth_open if actor.character == beat.dialogue.speaker else 0.,
             tuple(clamp(v,-100,100) for v in limbs), gesture))
-    return tuple(result)
+    return tuple(ground_pose(p,a.floor_y) for p,a in zip(result,beat.actors))
+
+
+def ground_pose(p, floor_y):
+    """Approximate rotated body bounds; clamp penetration, preserve jumps."""
+    if floor_y is None: return p
+    sx,sy = p.scale*p.squash[0],p.scale*p.squash[1]
+    a = math.radians(p.angle_deg)
+    bottom = max(-x*sx*math.sin(a)+y*sy*math.cos(a) for x in (-152,152) for y in (-455,144))
+    return replace(p,y=max(0.,min(p.y,floor_y-bottom/1920)))

@@ -63,8 +63,13 @@ for optional in ("contacts", "dialogue", "silent_duration_sec", "smooth_motion")
     EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["required"].remove(optional)
 EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["properties"]["contacts"]["items"]["required"].remove("anchor")
 
+EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["properties"]["actors"]["items"]["properties"]["floor_y"] = num(0,1)
+
 for field in ("end_x", "end_y", "angle", "end_angle"):
     EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["properties"]["actors"]["items"]["required"].remove(field)
+
+_prop_fields = EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["properties"]["props"]["items"]["properties"]
+_prop_fields.update(pickup_at=num(0,1), release_at=num(0,1), carrier=enum(CHARACTERS[:2]), floor_y=num(0,1))
 
 _CODE = re.compile(r'```|\b(?:exec|eval|__import__|compile)\s*\(|\b(?:os|subprocess|bpy)\s*\.', re.I)
 _ID = re.compile(r'[a-zA-Z][a-zA-Z0-9_]{0,31}\Z')
@@ -108,6 +113,7 @@ class ActorPose:
     end_y: float | None = None
     angle: float = 0.
     end_angle: float | None = None
+    floor_y: float | None = None
 
 @dataclass(frozen=True)
 class ActionSpec:
@@ -126,6 +132,10 @@ class PropSpec:
     y: float
     scale: float
     attached_to: str
+    pickup_at: float | None = None
+    release_at: float | None = None
+    carrier: str = ""
+    floor_y: float | None = None
 
 @dataclass(frozen=True)
 class PropChange:
@@ -187,6 +197,7 @@ def validate_episode(payload: dict[str, Any]) -> Comedy2DEpisode:
         speaker = dialogue.speaker
         if speaker and speaker != 'System' and speaker not in actors: fail(path, 'speaker not in scene')
         for a in b['actors']:
+            if 'floor_y' in a and a['character']=='Demon': fail(path, 'grounding supports human characters only')
             if (a['expression'] in ('scary', 'terrified')) != (a['character'] == 'Demon'): fail(path, 'expression incompatible with character')
         for j, a in enumerate(b['actions']):
             if a['character'] not in actors or a['start'] >= a['end']: fail(path, 'invalid action actor or interval')
@@ -200,6 +211,10 @@ def validate_episode(payload: dict[str, Any]) -> Comedy2DEpisode:
             if not _ID.fullmatch(p['id']) or p['id'] in props: fail(path, 'invalid or duplicate prop ID')
             if p['state'] not in PROP_STATES[p['kind']]: fail(path, 'invalid prop state')
             if p['attached_to'] and p['attached_to'] not in actors: fail(path, 'attachment actor absent')
+            if any(k in p for k in ('pickup_at','release_at','carrier')):
+                if not ('pickup_at' in p and 'release_at' in p and p.get('carrier') in actors and p['pickup_at'] < p['release_at'] and not p['attached_to'] and p['kind']=='phone_sun'):
+                    fail(path, 'invalid phone carry interval')
+            if 'floor_y' in p and p['attached_to']: fail(path, 'attached prop cannot be grounded')
             props[p['id']] = p['kind']
         seen = set()
         for c in b['prop_changes']:

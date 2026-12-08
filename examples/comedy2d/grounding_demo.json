@@ -1,0 +1,44 @@
+{
+  "title": "Grounded phone demo",
+  "beats": [
+    {
+      "background": "computer_room",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "deadpan",
+          "x": 0.32,
+          "y": 0.68,
+          "scale": 1,
+          "end_x": 0.58,
+          "floor_y": 0.76
+        }
+      ],
+      "actions": [],
+      "props": [
+        {
+          "id": "phone",
+          "kind": "phone_sun",
+          "state": "visible",
+          "x": 0.42,
+          "y": 0.6,
+          "scale": 0.25,
+          "attached_to": "",
+          "carrier": "Bro",
+          "pickup_at": 0.1,
+          "release_at": 0.7,
+          "floor_y": 0.76
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "wide",
+        "targets": [],
+        "intensity": 0
+      },
+      "sfx": [],
+      "silent_duration_sec": 4.5,
+      "smooth_motion": 1
+    }
+  ]
+}

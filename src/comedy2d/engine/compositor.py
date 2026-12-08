@@ -56,6 +56,11 @@ class FrameCompositor:
         props = resolve_props(beat, poses, t)
         surface = pygame.Surface((1080,1920))
         draw_background(surface, beat.background, t=seconds)
+        for actor,p in zip(beat.actors,poses):
+            if actor.floor_y is not None:
+                shadow = pygame.Surface((round(220*p.scale),round(36*p.scale)),pygame.SRCALPHA)
+                pygame.draw.ellipse(shadow,(0,0,0,85),shadow.get_rect())
+                surface.blit(shadow,shadow.get_rect(center=(round(p.x*1080),round(actor.floor_y*1920))))
         def prop(p):
             draw_prop(surface, kind=p.kind, state=p.state, x=p.x, y=p.y,
                       scale=p.scale, progress=t, t=seconds, lever_position=p.lever_position)
