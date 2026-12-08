@@ -96,4 +96,28 @@ def render_series_studio():
                         st.success('Review saved')
                     except Exception as exc:
                         st.error(str(exc))
-    st.caption('Publishing is not enabled on this page. Reviews are local only; no upload is performed.')
+    st.divider()
+    st.subheader('Private publishing queue')
+    from .publishing import queue, next_episode, upload_next
+    try:
+        _, publish_rows, publish_locked = queue(package, OUTPUT)
+        st.dataframe([{'episode': r['number'], 'review': r['review'], 'upload': r['upload'].get('status','pending'), 'video ID': r['upload'].get('video_id','')} for r in publish_rows], hide_index=True)
+        candidate = next_episode(publish_rows)
+        if candidate is None:
+            st.info('No eligible next episode. Review pending episodes or reconcile any prior upload attempt before continuing.')
+        else:
+            n = candidate['number']
+            with st.form(f'publish_{series.series_id}_{n}'):
+                st.write(f"Next private upload: {n:03d} — {candidate['title']}")
+                kids = st.radio('Made for kids?', ['Choose', 'Yes', 'No'])
+                synthetic = st.radio('Requires altered or synthetic content disclosure?', ['Choose', 'Yes', 'No'])
+                confirm = st.checkbox('I authorize this episode to be uploaded privately to the configured YouTube channel')
+                if st.form_submit_button('Upload next episode privately', disabled=busy or publish_locked):
+                    if not confirm or 'Choose' in (kids, synthetic):
+                        st.error('Confirm upload and select both disclosures.')
+                    else:
+                        with st.spinner('Uploading privately...'):
+                            result = upload_next(package, OUTPUT, number=n, confirmed=True, made_for_kids=kids=='Yes', synthetic=synthetic=='Yes')
+                        st.success(f"Uploaded: {result['video_url']}")
+    except Exception:
+        st.error('Publishing could not continue. Check local upload records and YouTube Studio before retrying.')
