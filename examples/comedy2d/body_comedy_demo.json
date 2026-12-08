@@ -1,0 +1,376 @@
+{
+  "title": "Bro Logic Gesture and Motion Demo",
+  "beats": [
+    {
+      "dialogue": {
+        "speaker": "Dude",
+        "text": "Bro, you bought another toaster?"
+      },
+      "background": "computer_room",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Dude",
+          "action": "facepalm",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.85
+        }
+      ],
+      "props": [
+        {
+          "id": "machine",
+          "kind": "time_machine",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.34,
+          "scale": 0.8,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Dude"
+        ],
+        "intensity": 0.45
+      },
+      "sfx": []
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Look at this button. It says absolutely do not press."
+      },
+      "background": "computer_room",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "point",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.85
+        }
+      ],
+      "props": [
+        {
+          "id": "machine",
+          "kind": "time_machine",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.34,
+          "scale": 0.8,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Dude"
+        ],
+        "intensity": 0.45
+      },
+      "sfx": []
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Wait, does that mean press it twice?"
+      },
+      "background": "computer_room",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "scratch_head",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.85
+        }
+      ],
+      "props": [
+        {
+          "id": "machine",
+          "kind": "time_machine",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.34,
+          "scale": 0.8,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Dude"
+        ],
+        "intensity": 0.45
+      },
+      "sfx": []
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Stand back. I am about to become a genius."
+      },
+      "background": "computer_room",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "anticipation",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.85
+        }
+      ],
+      "props": [
+        {
+          "id": "machine",
+          "kind": "time_machine",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.34,
+          "scale": 0.8,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Dude"
+        ],
+        "intensity": 0.45
+      },
+      "sfx": []
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Whoa! Why is the floor moving?"
+      },
+      "background": "computer_room",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "stumble",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.85
+        }
+      ],
+      "props": [
+        {
+          "id": "machine",
+          "kind": "time_machine",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.34,
+          "scale": 0.8,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Dude"
+        ],
+        "intensity": 0.45
+      },
+      "sfx": []
+    },
+    {
+      "dialogue": {
+        "speaker": "Dude",
+        "text": "That is not the floor. That is your toaster exploding!"
+      },
+      "background": "computer_room",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Dude",
+          "action": "recoil",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.85
+        }
+      ],
+      "props": [
+        {
+          "id": "machine",
+          "kind": "time_machine",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.34,
+          "scale": 0.8,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Dude"
+        ],
+        "intensity": 0.45
+      },
+      "sfx": []
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Good news! It makes toast now."
+      },
+      "background": "computer_room",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "victory_dance",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.85
+        }
+      ],
+      "props": [
+        {
+          "id": "machine",
+          "kind": "time_machine",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.34,
+          "scale": 0.8,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Dude"
+        ],
+        "intensity": 0.45
+      },
+      "sfx": []
+    }
+  ]
+}

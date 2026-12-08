@@ -38,7 +38,12 @@ def motion_offset(action: str, progress: float, intensity: float):
     elif action == 'jump': values = (0, -.20*e, -.10*e, .15*e, 8*wave(1))
     elif action == 'fall': values = (.05*e, .10*e, .12*e, -.18*e, 75*e)
     elif action == 'bounce': values = (0, -.10*abs(wave(2)), .12*wave(2), -.15*wave(2), 0)
-    elif action == 'recoil': values = (-.10*e*(1-p), .025*e, .15*e, -.20*e, 22*e)
+    elif action == 'recoil':
+        hit = math.sin(math.pi * min(1., p/.65)) if p < .65 else 0.
+        values = (-.085*hit, .035*hit, .20*hit, -.24*hit, 34*hit)
+    elif action == 'stumble': values = (.065*e+.035*wave(2), .055*e, .09*e, -.13*e, 38*wave(1))
+    elif action == 'anticipation': values = (-.025*e, .045*e, .18*e, -.22*e, -10*e)
+    elif action == 'victory_dance': values = (.045*wave(2), -.065*abs(wave(3)), .08*wave(3), -.08*wave(3), 18*wave(2))
     elif action == 'shiver': values = (.009*wave(12), 0, 0, 0, 4*wave(12))
     elif action == 'sleep': values = (0, .045*e, .04*e, -.08*e, 85*e)
     else: values = (0, -.005*abs(wave(3)), .025*wave(3), -.025*wave(3), 2*wave(2))
@@ -56,6 +61,9 @@ def limb_motion(action, progress, intensity):
     if action == 'talk': return (-35*e, -65*e+20*w,0,0)
     if action in ('jump','bounce'): return (-70*e,-70*e,-55*e,-55*e)
     if action in ('fall','recoil'): return (-85*e,-85*e,35*e,-35*e)
+    if action == 'stumble': return (-70*e+25*w,-70*e-25*w,55*w,-55*w)
+    if action == 'anticipation': return (25*e,25*e,-20*e,-20*e)
+    if action == 'victory_dance': return (-55*e+35*w,-55*e-35*w,65*w,-65*w)
     if action == 'shiver': return (12*w,-12*w,8*w,-8*w)
     if action == 'sleep': return (30*e,30*e,0,0)
     return (0.,)*4
