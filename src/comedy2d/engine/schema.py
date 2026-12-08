@@ -48,6 +48,7 @@ EPISODE_JSON_SCHEMA = obj(
         dialogue=obj(speaker=enum(SPEAKERS), text=string(240)),
         silent_duration_sec=num(.2, 5),
         smooth_motion=num(0, 1),
+        punchline_effects=arr(obj(kind=enum(("impact_frame", "spotlight", "shock", "freeze")), at=num(0,1), duration=num(.08,.8), strength=num(0,1)), 0, 4),
         background=enum(BACKGROUNDS),
         actors=arr(obj(character=enum(CHARACTERS), expression=enum(EXPRESSIONS), x=num(0, 1), y=num(0, 1), scale=num(.25, 2), end_x=num(0,1), end_y=num(0,1), angle=num(-90,90), end_angle=num(-90,90)), 1, 3),
         actions=arr(obj(character=enum(CHARACTERS), action=enum(ACTIONS), start=num(0, 1), end=num(0, 1), intensity=num(0, 1)), 0, 12),
@@ -59,7 +60,7 @@ EPISODE_JSON_SCHEMA = obj(
     ), 1, 32),
 )
 
-for optional in ("contacts", "dialogue", "silent_duration_sec", "smooth_motion"):
+for optional in ("contacts", "dialogue", "silent_duration_sec", "smooth_motion", "punchline_effects"):
     EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["required"].remove(optional)
 EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["properties"]["contacts"]["items"]["required"].remove("anchor")
 
@@ -165,6 +166,13 @@ class ContactSpec:
     anchor: str = "handle"
 
 @dataclass(frozen=True)
+class PunchlineCue:
+    kind: str
+    at: float
+    duration: float
+    strength: float
+
+@dataclass(frozen=True)
 class BeatSpec:
     dialogue: DialogueSpec
     background: str
@@ -177,6 +185,7 @@ class BeatSpec:
     contacts: tuple[ContactSpec, ...] = ()
     silent_duration_sec: float = 0.
     smooth_motion: float = 0.
+    punchline_effects: tuple[PunchlineCue, ...] = ()
 
 @dataclass(frozen=True)
 class Comedy2DEpisode:
@@ -233,5 +242,5 @@ def validate_episode(payload: dict[str, Any]) -> Comedy2DEpisode:
         if len(set(targets)) != len(targets) or not set(targets) <= actors: fail(path, 'invalid camera targets')
         expected = {'closeup': 1, 'two_shot': 2}.get(cam['mode'])
         if expected is not None and len(targets) != expected: fail(path, 'wrong camera target count')
-        beats.append(BeatSpec(dialogue, b['background'], tuple(ActorPose(**a) for a in b['actors']), tuple(ActionSpec(**a) for a in b['actions']), tuple(PropSpec(**p) for p in b['props']), tuple(PropChange(**c) for c in b['prop_changes']), CameraSpec(cam['mode'], tuple(targets), cam['intensity']), tuple(SfxCueSpec(**s) for s in b['sfx']), tuple(ContactSpec(**c) for c in contacts), b.get("silent_duration_sec", 0.), b.get("smooth_motion", 0.)))
+        beats.append(BeatSpec(dialogue, b['background'], tuple(ActorPose(**a) for a in b['actors']), tuple(ActionSpec(**a) for a in b['actions']), tuple(PropSpec(**p) for p in b['props']), tuple(PropChange(**c) for c in b['prop_changes']), CameraSpec(cam['mode'], tuple(targets), cam['intensity']), tuple(SfxCueSpec(**s) for s in b['sfx']), tuple(ContactSpec(**c) for c in contacts), b.get("silent_duration_sec", 0.), b.get("smooth_motion", 0.), tuple(PunchlineCue(**c) for c in b.get("punchline_effects", []))))
     return Comedy2DEpisode(payload['title'], tuple(beats))

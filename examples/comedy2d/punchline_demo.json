@@ -1,0 +1,155 @@
+{
+  "title": "Punchline effects demo",
+  "beats": [
+    {
+      "background": "computer_room",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "smug_ram",
+          "x": 0.35,
+          "y": 0.5,
+          "scale": 1
+        },
+        {
+          "character": "Dude",
+          "expression": "deadpan",
+          "x": 0.72,
+          "y": 0.5,
+          "scale": 0.8
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "anticipation",
+          "start": 0,
+          "end": 0.2,
+          "intensity": 1
+        },
+        {
+          "character": "Bro",
+          "action": "jump",
+          "start": 0.2,
+          "end": 0.45,
+          "intensity": 1
+        },
+        {
+          "character": "Bro",
+          "action": "stumble",
+          "start": 0.45,
+          "end": 0.7,
+          "intensity": 1
+        },
+        {
+          "character": "Bro",
+          "action": "fall",
+          "start": 0.7,
+          "end": 1,
+          "intensity": 1
+        },
+        {
+          "character": "Dude",
+          "action": "recoil",
+          "start": 0.48,
+          "end": 0.7,
+          "intensity": 1
+        },
+        {
+          "character": "Dude",
+          "action": "facepalm",
+          "start": 0.72,
+          "end": 1,
+          "intensity": 1
+        }
+      ],
+      "props": [],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Dude"
+        ],
+        "intensity": 0.4
+      },
+      "sfx": [
+        {
+          "name": "boing",
+          "at": 0.27,
+          "volume": 0.7
+        },
+        {
+          "name": "crash",
+          "at": 0.83,
+          "volume": 0.8
+        }
+      ],
+      "silent_duration_sec": 4.5,
+      "smooth_motion": 1,
+      "punchline_effects": [
+        {
+          "kind": "spotlight",
+          "at": 0.1,
+          "duration": 0.5,
+          "strength": 0.8
+        },
+        {
+          "kind": "freeze",
+          "at": 0.5,
+          "duration": 0.5,
+          "strength": 1
+        },
+        {
+          "kind": "shock",
+          "at": 0.5,
+          "duration": 0.5,
+          "strength": 0.8
+        },
+        {
+          "kind": "impact_frame",
+          "at": 0.85,
+          "duration": 0.18,
+          "strength": 0.7
+        }
+      ]
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Exactly as planned."
+      },
+      "background": "computer_room",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "smug_ram",
+          "x": 0.5,
+          "y": 0.5,
+          "scale": 1
+        }
+      ],
+      "actions": [],
+      "props": [
+        {
+          "id": "pc",
+          "kind": "computer",
+          "state": "idle",
+          "x": 0.5,
+          "y": 0.5,
+          "scale": 1,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "closeup",
+        "targets": [
+          "Bro"
+        ],
+        "intensity": 0.5
+      },
+      "sfx": []
+    }
+  ]
+}

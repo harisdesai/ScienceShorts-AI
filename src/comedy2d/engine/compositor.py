@@ -4,7 +4,7 @@ import math
 from bisect import bisect_right
 from .animator import evaluate_poses
 from .faces import evaluate_face
-from .effects import evaluate_effects, draw_effects
+from .effects import evaluate_effects, draw_effects, active_punchlines, frozen_progress, draw_punchlines
 from .interactions import resolve_props, hand_targets, prop_anchor
 from .camera import evaluate_camera, apply_camera
 from .captions import caption_at, draw_caption
@@ -51,11 +51,16 @@ class FrameCompositor:
         seconds = index/self.timeline.fps
         timing = self.timing_at(seconds)
         beat = self.episode.beats[timing.beat_index]
-        t = timing.progress
-        poses = evaluate_poses(beat, t, mouth_open=timing.mouth_open)
+        line = self.timeline.lines[timing.beat_index]
+        duration = line.beat_end_sec-line.start_sec
+        cues = active_punchlines(beat, timing.progress, duration)
+        t = frozen_progress(beat, timing.progress, duration)
+        visual_seconds = line.start_sec+t*duration if t != timing.progress else seconds
+        visual_mouth = self.timing_at(visual_seconds).mouth_open if t != timing.progress else timing.mouth_open
+        poses = evaluate_poses(beat, t, mouth_open=visual_mouth)
         props = resolve_props(beat, poses, t)
         surface = pygame.Surface((1080,1920))
-        draw_background(surface, beat.background, t=seconds)
+        draw_background(surface, beat.background, t=visual_seconds)
         for actor,p in zip(beat.actors,poses):
             if actor.floor_y is not None:
                 shadow = pygame.Surface((round(220*p.scale),round(36*p.scale)),pygame.SRCALPHA)
@@ -63,15 +68,15 @@ class FrameCompositor:
                 surface.blit(shadow,shadow.get_rect(center=(round(p.x*1080),round(actor.floor_y*1920))))
         def prop(p):
             draw_prop(surface, kind=p.kind, state=p.state, x=p.x, y=p.y,
-                      scale=p.scale, progress=t, t=seconds, lever_position=p.lever_position)
+                      scale=p.scale, progress=t, t=visual_seconds, lever_position=p.lever_position)
         for p in props:
             if not p.attached_to: prop(p)
         for p in poses:
             targets = hand_targets(beat,p,props,t)
-            face = evaluate_face(p, poses, beat.dialogue.speaker, seconds, t, targets)
+            face = evaluate_face(p, poses, beat.dialogue.speaker, visual_seconds, t, targets)
             draw_character(surface, character=p.character, x=p.x*1080, y=p.y*1920,
                            scale=p.scale, expression=p.expression, squash=p.squash,
-                           angle_deg=p.angle_deg, mouth_open=p.mouth_open, t=seconds, limbs=p.limbs, targets=targets, face=face, gesture=p.gesture)
+                           angle_deg=p.angle_deg, mouth_open=p.mouth_open, t=visual_seconds, limbs=p.limbs, targets=targets, face=face, gesture=p.gesture)
         for p in props:
             if p.attached_to: prop(p)
         line = self.timeline.lines[timing.beat_index]
@@ -85,6 +90,7 @@ class FrameCompositor:
                 if anchor is not None:
                     focus_points.append(anchor)
         surface = apply_camera(surface, evaluate_camera(beat.camera, poses, t, focus_points=focus_points))
+        draw_punchlines(surface, cues)
         draw_caption(surface, caption_at(self.timeline, seconds))
         return surface
 

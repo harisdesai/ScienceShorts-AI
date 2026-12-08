@@ -66,3 +66,36 @@ def draw_effects(surface, effects):
             for i in range(5):
                 pygame.draw.rect(layer,(90,240,255,alpha) if i%2 else (255,90,180,alpha),(80+(i*71)%180,150+i*65,180,9))
         surface.blit(layer,(x-320,y-320))
+
+
+def active_punchlines(beat, progress, duration):
+    return tuple((cue, max(0., (progress-cue.at)*duration/cue.duration))
+                 for cue in getattr(beat, 'punchline_effects', ())
+                 if cue.strength > 0 and 0 <= (progress-cue.at)*duration < cue.duration)
+
+
+def frozen_progress(beat, progress, duration):
+    return min((cue.at for cue, _ in active_punchlines(beat, progress, duration)
+                if cue.kind == 'freeze'), default=progress)
+
+
+def draw_punchlines(surface, cues):
+    import pygame
+    w,h = surface.get_size()
+    for cue, phase in cues:
+        if cue.kind == 'freeze': continue
+        alpha = round(150*cue.strength*(1-phase))
+        layer = pygame.Surface((w,h), pygame.SRCALPHA)
+        if cue.kind == 'spotlight':
+            layer.fill((0,0,0,alpha))
+            pygame.draw.ellipse(layer,(0,0,0,0),(int(w*.08),int(h*.08),int(w*.84),int(h*.72)))
+        elif cue.kind == 'impact_frame':
+            layer.fill((255,240,190,alpha//3))
+            for i in range(18):
+                a=i*math.tau/18
+                pygame.draw.line(layer,(255,240,190,alpha),(int(w/2+math.cos(a)*w),int(h/2+math.sin(a)*h)),(int(w/2+math.cos(a)*w*.35),int(h/2+math.sin(a)*h*.35)),12)
+        elif cue.kind == 'shock':
+            for i in range(12):
+                a=i*math.tau/12
+                pygame.draw.line(layer,(255,215,80,alpha),(int(w/2+math.cos(a)*w*.48),int(h*.4+math.sin(a)*h*.36)),(int(w/2+math.cos(a)*w*.38),int(h*.4+math.sin(a)*h*.28)),10)
+        surface.blit(layer,(0,0))
