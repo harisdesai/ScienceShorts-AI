@@ -1,0 +1,184 @@
+"""Strict, data-only episode contract. Rendering and audio are separate stages."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+CHARACTERS = ('Bro', 'Dude', 'Demon')
+SPEAKERS = (*CHARACTERS, 'System')
+BACKGROUNDS = ('computer_room', 'park_day', 'park_dark', 'dino_era', 'cyber_3000', 'bedroom')
+PROPS = ('computer', 'error_popup', 'time_machine', 'portal', 'sun_breaker', 'ice_block', 'penguin', 'phone_sun', 'ring_light', 'closet_lock', 'bunny_ears')
+EXPRESSIONS = ('smug_ram', 'deadpan', 'flex', 'startup', 'panic', 'zero_files', 'scary', 'terrified')
+ACTIONS = ('idle', 'run', 'jump', 'fall', 'shiver', 'bounce', 'recoil', 'chase', 'sleep', 'talk')
+CAMERAS = ('wide', 'closeup', 'two_shot', 'zoom', 'shake', 'flash')
+SFX = ('ding', 'thud', 'warp', 'roar', 'laser', 'clunk', 'crash', 'ice', 'snap', 'drone', 'boing', 'slam', 'glitch', 'alarm')
+PROP_STATES = {
+    'computer': ('idle', 'downloading', 'cleaning', 'zero_files'),
+    'sun_breaker': ('on', 'off', 'broken'),
+    'closet_lock': ('locked', 'unlocked'),
+    **{p: ('visible', 'hidden') for p in PROPS if p not in ('computer', 'sun_breaker', 'closet_lock')},
+}
+MIN_DURATION_SEC = 15
+MAX_DURATION_SEC = 25
+
+class EpisodeValidationError(ValueError):
+    """Invalid episode data, with a field path in the message."""
+
+# One structural contract drives both export and runtime validation.
+def obj(**fields):
+    return {'type': 'object', 'properties': fields, 'required': list(fields), 'additionalProperties': False}
+
+def enum(values):
+    return {'type': 'string', 'enum': list(values)}
+
+def num(lo, hi):
+    return {'type': 'number', 'minimum': lo, 'maximum': hi}
+
+def string(limit):
+    return {'type': 'string', 'minLength': 1, 'maxLength': limit}
+
+def arr(item, lo, hi):
+    return {'type': 'array', 'items': item, 'minItems': lo, 'maxItems': hi}
+
+EPISODE_JSON_SCHEMA = obj(
+    title=string(100),
+    beats=arr(obj(
+        dialogue=obj(speaker=enum(SPEAKERS), text=string(240)),
+        background=enum(BACKGROUNDS),
+        actors=arr(obj(character=enum(CHARACTERS), expression=enum(EXPRESSIONS), x=num(0, 1), y=num(0, 1), scale=num(.25, 2)), 1, 3),
+        actions=arr(obj(character=enum(CHARACTERS), action=enum(ACTIONS), start=num(0, 1), end=num(0, 1), intensity=num(0, 1)), 0, 12),
+        props=arr(obj(id=string(32), kind=enum(PROPS), state=enum(sorted({s for states in PROP_STATES.values() for s in states})), x=num(0, 1), y=num(0, 1), scale=num(.1, 2), attached_to=enum(('', *CHARACTERS))), 0, 10),
+        prop_changes=arr(obj(prop_id=string(32), state=enum(sorted({s for states in PROP_STATES.values() for s in states})), at=num(0, 1)), 0, 12),
+        camera=obj(mode=enum(CAMERAS), targets=arr(enum(CHARACTERS), 0, 3), intensity=num(0, 1)),
+        sfx=arr(obj(name=enum(SFX), at=num(0, 1), volume=num(0, 1)), 0, 8),
+    ), 3, 12),
+)
+
+_CODE = re.compile(r'```|\b(?:exec|eval|__import__|compile)\s*\(|\b(?:os|subprocess|bpy)\s*\.', re.I)
+_ID = re.compile(r'[a-zA-Z][a-zA-Z0-9_]{0,31}\Z')
+
+def fail(path, message):
+    raise EpisodeValidationError(f'{path}: {message}')
+
+def _check(value, spec, path):
+    kind = spec['type']
+    if kind == 'object':
+        if not isinstance(value, dict): fail(path, 'expected object')
+        missing = set(spec['required']) - value.keys()
+        extra = value.keys() - spec['properties'].keys()
+        if missing or extra: fail(path, f'missing={sorted(missing)} unknown={sorted(map(str, extra))}')
+        for key, child in spec['properties'].items(): _check(value[key], child, f'{path}.{key}')
+    elif kind == 'array':
+        if not isinstance(value, list) or not spec['minItems'] <= len(value) <= spec['maxItems']: fail(path, 'invalid array or length')
+        for i, item in enumerate(value): _check(item, spec['items'], f'{path}[{i}]')
+    elif kind == 'number':
+        if type(value) not in (int, float) or not spec['minimum'] <= value <= spec['maximum']: fail(path, 'number outside allowed range')
+    elif kind == 'string':
+        if not isinstance(value, str): fail(path, 'expected string')
+        if 'enum' in spec:
+            if value not in spec['enum']: fail(path, 'unsupported value')
+        elif not value.strip() or len(value) > spec['maxLength'] or _CODE.search(value) or any(ord(c) < 32 for c in value): fail(path, 'invalid text')
+
+@dataclass(frozen=True)
+class DialogueSpec:
+    speaker: str
+    text: str
+
+@dataclass(frozen=True)
+class ActorPose:
+    character: str
+    expression: str
+    x: float
+    y: float
+    scale: float
+
+@dataclass(frozen=True)
+class ActionSpec:
+    character: str
+    action: str
+    start: float
+    end: float
+    intensity: float
+
+@dataclass(frozen=True)
+class PropSpec:
+    id: str
+    kind: str
+    state: str
+    x: float
+    y: float
+    scale: float
+    attached_to: str
+
+@dataclass(frozen=True)
+class PropChange:
+    prop_id: str
+    state: str
+    at: float
+
+@dataclass(frozen=True)
+class CameraSpec:
+    mode: str
+    targets: tuple[str, ...]
+    intensity: float
+
+@dataclass(frozen=True)
+class SfxCueSpec:
+    name: str
+    at: float
+    volume: float
+
+@dataclass(frozen=True)
+class BeatSpec:
+    dialogue: DialogueSpec
+    background: str
+    actors: tuple[ActorPose, ...]
+    actions: tuple[ActionSpec, ...]
+    props: tuple[PropSpec, ...]
+    prop_changes: tuple[PropChange, ...]
+    camera: CameraSpec
+    sfx: tuple[SfxCueSpec, ...]
+
+@dataclass(frozen=True)
+class Comedy2DEpisode:
+    title: str
+    beats: tuple[BeatSpec, ...]
+
+
+def validate_episode(payload: dict[str, Any]) -> Comedy2DEpisode:
+    """Parse untrusted JSON data. Each beat has one spoken line and a complete scene snapshot."""
+    _check(payload, EPISODE_JSON_SCHEMA, 'episode')
+    beats = []
+    for i, b in enumerate(payload['beats']):
+        path = f'beats[{i}]'
+        actors = {a['character'] for a in b['actors']}
+        if len(actors) != len(b['actors']): fail(path, 'duplicate actor')
+        speaker = b['dialogue']['speaker']
+        if speaker != 'System' and speaker not in actors: fail(path, 'speaker not in scene')
+        for a in b['actors']:
+            if (a['expression'] in ('scary', 'terrified')) != (a['character'] == 'Demon'): fail(path, 'expression incompatible with character')
+        for j, a in enumerate(b['actions']):
+            if a['character'] not in actors or a['start'] >= a['end']: fail(path, 'invalid action actor or interval')
+            for prev in b['actions'][:j]:
+                # Talk and shiver are additive layers; other actions own the base pose.
+                layer = lambda x: x if x in ('talk', 'shiver') else 'base'
+                if a['character'] == prev['character'] and layer(a['action']) == layer(prev['action']) and max(a['start'], prev['start']) < min(a['end'], prev['end']): fail(path, 'conflicting actions')
+        props = {}
+        for p in b['props']:
+            if not _ID.fullmatch(p['id']) or p['id'] in props: fail(path, 'invalid or duplicate prop ID')
+            if p['state'] not in PROP_STATES[p['kind']]: fail(path, 'invalid prop state')
+            if p['attached_to'] and p['attached_to'] not in actors: fail(path, 'attachment actor absent')
+            props[p['id']] = p['kind']
+        seen = set()
+        for c in b['prop_changes']:
+            if c['prop_id'] not in props or c['state'] not in PROP_STATES[props[c['prop_id']]]: fail(path, 'invalid prop change')
+            key = (c['prop_id'], c['at'])
+            if key in seen: fail(path, 'conflicting prop changes')
+            seen.add(key)
+        cam = b['camera']; targets = cam['targets']
+        if len(set(targets)) != len(targets) or not set(targets) <= actors: fail(path, 'invalid camera targets')
+        expected = {'closeup': 1, 'two_shot': 2}.get(cam['mode'])
+        if expected is not None and len(targets) != expected: fail(path, 'wrong camera target count')
+        beats.append(BeatSpec(DialogueSpec(**b['dialogue']), b['background'], tuple(ActorPose(**a) for a in b['actors']), tuple(ActionSpec(**a) for a in b['actions']), tuple(PropSpec(**p) for p in b['props']), tuple(PropChange(**c) for c in b['prop_changes']), CameraSpec(cam['mode'], tuple(targets), cam['intensity']), tuple(SfxCueSpec(**s) for s in b['sfx'])))
+    return Comedy2DEpisode(payload['title'], tuple(beats))
