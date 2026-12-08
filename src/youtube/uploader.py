@@ -253,6 +253,14 @@ def _upload_lock(*lock_paths: Path, stale_seconds: float = 1800.0):
             lock_path.unlink(missing_ok=True)
 
 
+def check_other_uploads(root: Path, sha: str, pattern: str) -> None:
+    """Fail closed on any matching historical upload intent."""
+    for path in root.glob(pattern):
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if record.get("file_sha256") == sha:
+            raise YouTubeDuplicateUploadError("Matching upload attempt exists; reconcile before retrying.")
+
+
 class YouTubeUploader:
     """Uploads approved ScienceShorts-AI videos as private YouTube Shorts."""
 
@@ -329,7 +337,8 @@ class YouTubeUploader:
         lock_path = job_dir / ".youtube_upload.lock"
         index_lock_path = job_dir.parent / ".youtube_uploads_index.lock"
 
-        with _upload_lock(lock_path, index_lock_path):
+        with _upload_lock(job_dir.parent.parent / ".shared_upload.lock", lock_path, index_lock_path):
+            check_other_uploads(job_dir.parent.parent / "series", file_sha256, "*/episode_*.upload.json")
             if record_path.exists():
                 existing = json.loads(record_path.read_text(encoding="utf-8"))
                 ex_status = existing.get("status")

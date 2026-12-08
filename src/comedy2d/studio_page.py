@@ -98,10 +98,19 @@ def render_series_studio():
                         st.error(str(exc))
     st.divider()
     st.subheader('Private publishing queue')
-    from .publishing import queue, next_episode, upload_next
+    from .publishing import queue, next_episode, upload_next, reconcile
     try:
         _, publish_rows, publish_locked = queue(package, OUTPUT)
         st.dataframe([{'episode': r['number'], 'review': r['review'], 'upload': r['upload'].get('status','pending'), 'video ID': r['upload'].get('video_id','')} for r in publish_rows], hide_index=True)
+        for r in publish_rows:
+            if r['upload'].get('status') in ('uncertain', 'in_progress'):
+                with st.form(f"reconcile_{series.series_id}_{r['number']}"):
+                    st.warning(f"Episode {r['number']}: verify the actual video in YouTube Studio first.")
+                    remote = st.text_input('Existing YouTube video ID')
+                    verified = st.checkbox('I verified this is the exact uploaded episode')
+                    if st.form_submit_button('Reconcile existing upload'):
+                        reconcile(package, OUTPUT, number=r['number'], video_id=remote, confirmed=verified)
+                        st.rerun(scope='fragment')
         candidate = next_episode(publish_rows)
         if candidate is None:
             st.info('No eligible next episode. Review pending episodes or reconcile any prior upload attempt before continuing.')
