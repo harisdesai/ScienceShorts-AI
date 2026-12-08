@@ -123,8 +123,9 @@ def render_series_studio():
         st.error('Publishing could not continue. Check local upload records and YouTube Studio before retrying.')
     st.divider()
     st.subheader('Private upload schedule')
-    st.caption('Runs while this Series Studio page and selected season remain open. No public release is scheduled.')
-    from .scheduler import authorize, load, pause, tick
+    st.caption('Detached worker runs while the laptop is awake. No public release is scheduled.')
+    from .scheduler import authorize, load, pause
+    from .publish_worker import launch as launch_publisher
     try:
         plan = load(package, OUTPUT)
         if plan:
@@ -134,8 +135,9 @@ def render_series_studio():
                     pause(package, OUTPUT)
                     st.rerun(scope='fragment')
                 st.caption(f"Next due in {max(0, int(plan['due']-time.time()))} seconds")
-                if not busy and not locked:
-                    tick(package, OUTPUT)
+                if st.button("Start / recover publishing worker"):
+                    launch_publisher(package, OUTPUT)
+                    st.success("Worker launch requested; inspect schedule status and worker log.")
             elif plan.get('error'):
                 st.warning(plan['error'])
         if not plan or plan['status'] != 'active':
@@ -148,6 +150,7 @@ def render_series_studio():
                     if 'Choose' in (kids,synthetic):
                         raise ValueError('Select both disclosures')
                     authorize(package,OUTPUT,confirmed=confirmed,kids=kids=='Yes',synthetic=synthetic=='Yes',interval=int(minutes)*60)
+                    launch_publisher(package, OUTPUT)
                     st.rerun(scope='fragment')
     except Exception:
         st.error('Schedule could not continue. Check approvals, locks and upload records.')
