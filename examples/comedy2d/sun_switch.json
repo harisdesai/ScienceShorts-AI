@@ -1,0 +1,483 @@
+{
+  "title": "Bro Turned Off the Sun",
+  "beats": [
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Ooh, a giant switch labeled SUN!"
+      },
+      "background": "park_day",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "run",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [
+        {
+          "id": "switch",
+          "kind": "sun_breaker",
+          "state": "on",
+          "x": 0.5,
+          "y": 0.33,
+          "scale": 0.8,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "wide",
+        "targets": [
+          "Bro"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": []
+    },
+    {
+      "dialogue": {
+        "speaker": "Dude",
+        "text": "Bro, do NOT touch that! That's literally the only thing keeping this planet warm!"
+      },
+      "background": "park_day",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "smug_ram",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Dude",
+          "action": "recoil",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [
+        {
+          "id": "switch",
+          "kind": "sun_breaker",
+          "state": "on",
+          "x": 0.5,
+          "y": 0.33,
+          "scale": 0.8,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [
+        {
+          "prop_id": "switch",
+          "state": "off",
+          "at": 0.8
+        }
+      ],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Dude"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "clunk",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Oops. Why did everything turn off?"
+      },
+      "background": "park_dark",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "shiver",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [
+        {
+          "id": "switch",
+          "kind": "sun_breaker",
+          "state": "off",
+          "x": 0.5,
+          "y": 0.33,
+          "scale": 0.8,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "shake",
+        "targets": [
+          "Bro"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "thud",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    },
+    {
+      "dialogue": {
+        "speaker": "Dude",
+        "text": "Turn it back on! I'm freezing! Even the penguins are complaining!"
+      },
+      "background": "park_dark",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "smug_ram",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Dude",
+          "action": "shiver",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [
+        {
+          "id": "switch",
+          "kind": "sun_breaker",
+          "state": "off",
+          "x": 0.5,
+          "y": 0.33,
+          "scale": 0.8,
+          "attached_to": ""
+        },
+        {
+          "id": "ice",
+          "kind": "ice_block",
+          "state": "visible",
+          "x": 0.73,
+          "y": 0.58,
+          "scale": 0.7,
+          "attached_to": ""
+        },
+        {
+          "id": "penguin",
+          "kind": "penguin",
+          "state": "visible",
+          "x": 0.48,
+          "y": 0.69,
+          "scale": 0.55,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Dude"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "ice",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Uh... the handle just snapped off. Does anyone have the warranty for the sun?"
+      },
+      "background": "park_dark",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "recoil",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [
+        {
+          "id": "switch",
+          "kind": "sun_breaker",
+          "state": "off",
+          "x": 0.5,
+          "y": 0.33,
+          "scale": 0.8,
+          "attached_to": ""
+        },
+        {
+          "id": "ice",
+          "kind": "ice_block",
+          "state": "visible",
+          "x": 0.73,
+          "y": 0.58,
+          "scale": 0.7,
+          "attached_to": ""
+        },
+        {
+          "id": "penguin",
+          "kind": "penguin",
+          "state": "visible",
+          "x": 0.48,
+          "y": 0.69,
+          "scale": 0.55,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [
+        {
+          "prop_id": "switch",
+          "state": "broken",
+          "at": 0.7
+        }
+      ],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Dude"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "snap",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    },
+    {
+      "dialogue": {
+        "speaker": "Dude",
+        "text": "BRO! FIX THE SUN RIGHT NOW!"
+      },
+      "background": "park_dark",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "smug_ram",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Dude",
+          "action": "bounce",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [
+        {
+          "id": "switch",
+          "kind": "sun_breaker",
+          "state": "broken",
+          "x": 0.5,
+          "y": 0.33,
+          "scale": 0.8,
+          "attached_to": ""
+        },
+        {
+          "id": "ice",
+          "kind": "ice_block",
+          "state": "visible",
+          "x": 0.73,
+          "y": 0.58,
+          "scale": 0.7,
+          "attached_to": ""
+        },
+        {
+          "id": "penguin",
+          "kind": "penguin",
+          "state": "visible",
+          "x": 0.48,
+          "y": 0.69,
+          "scale": 0.55,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "closeup",
+        "targets": [
+          "Dude"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "alarm",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Relax! I taped my phone flashlight to the sky!"
+      },
+      "background": "park_dark",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Dude",
+          "expression": "panic",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "jump",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [
+        {
+          "id": "switch",
+          "kind": "sun_breaker",
+          "state": "broken",
+          "x": 0.5,
+          "y": 0.33,
+          "scale": 0.8,
+          "attached_to": ""
+        },
+        {
+          "id": "phone",
+          "kind": "phone_sun",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.18,
+          "scale": 0.9,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "wide",
+        "targets": [
+          "Bro"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "ding",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    }
+  ]
+}

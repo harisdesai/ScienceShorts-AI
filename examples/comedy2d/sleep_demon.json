@@ -1,0 +1,397 @@
+{
+  "title": "Bro Fought His Sleep Paralysis Demon",
+  "beats": [
+    {
+      "dialogue": {
+        "speaker": "Demon",
+        "text": "Mortal... I am your worst nightmare!"
+      },
+      "background": "bedroom",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "smug_ram",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Demon",
+          "expression": "scary",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Demon",
+          "action": "talk",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Demon"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "drone",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Yooo! A free roommate! Pay half the rent!"
+      },
+      "background": "bedroom",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Demon",
+          "expression": "terrified",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "bounce",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [],
+      "prop_changes": [],
+      "camera": {
+        "mode": "closeup",
+        "targets": [
+          "Bro"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "ding",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    },
+    {
+      "dialogue": {
+        "speaker": "Demon",
+        "text": "Wait... you are NOT supposed to talk!"
+      },
+      "background": "bedroom",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "smug_ram",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Demon",
+          "expression": "terrified",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Demon",
+          "action": "recoil",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [],
+      "prop_changes": [],
+      "camera": {
+        "mode": "closeup",
+        "targets": [
+          "Demon"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "boing",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Hold still! Let's film a dance together!"
+      },
+      "background": "bedroom",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Demon",
+          "expression": "terrified",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "bounce",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [
+        {
+          "id": "ring",
+          "kind": "ring_light",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.34,
+          "scale": 0.85,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Demon"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": []
+    },
+    {
+      "dialogue": {
+        "speaker": "Demon",
+        "text": "Stop! Why are you putting bunny ears on me?!"
+      },
+      "background": "bedroom",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "smug_ram",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Demon",
+          "expression": "terrified",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Demon",
+          "action": "shiver",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [
+        {
+          "id": "ring",
+          "kind": "ring_light",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.34,
+          "scale": 0.85,
+          "attached_to": ""
+        },
+        {
+          "id": "ears",
+          "kind": "bunny_ears",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.25,
+          "scale": 0.7,
+          "attached_to": "Demon"
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Demon"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "boing",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    },
+    {
+      "dialogue": {
+        "speaker": "Bro",
+        "text": "Come back! Tell me my zodiac sign!"
+      },
+      "background": "bedroom",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "flex",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Demon",
+          "expression": "terrified",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Bro",
+          "action": "chase",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [
+        {
+          "id": "ring",
+          "kind": "ring_light",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.34,
+          "scale": 0.85,
+          "attached_to": ""
+        },
+        {
+          "id": "ears",
+          "kind": "bunny_ears",
+          "state": "visible",
+          "x": 0.5,
+          "y": 0.25,
+          "scale": 0.7,
+          "attached_to": "Demon"
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "wide",
+        "targets": [
+          "Bro"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "warp",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    },
+    {
+      "dialogue": {
+        "speaker": "Demon",
+        "text": "Nope! Keep the room! I live in the closet now!"
+      },
+      "background": "bedroom",
+      "actors": [
+        {
+          "character": "Bro",
+          "expression": "smug_ram",
+          "x": 0.3,
+          "y": 0.61,
+          "scale": 1.05
+        },
+        {
+          "character": "Demon",
+          "expression": "terrified",
+          "x": 0.73,
+          "y": 0.61,
+          "scale": 1
+        }
+      ],
+      "actions": [
+        {
+          "character": "Demon",
+          "action": "recoil",
+          "start": 0,
+          "end": 1,
+          "intensity": 0.7
+        }
+      ],
+      "props": [
+        {
+          "id": "lock",
+          "kind": "closet_lock",
+          "state": "locked",
+          "x": 0.79,
+          "y": 0.4,
+          "scale": 0.8,
+          "attached_to": ""
+        }
+      ],
+      "prop_changes": [],
+      "camera": {
+        "mode": "two_shot",
+        "targets": [
+          "Bro",
+          "Demon"
+        ],
+        "intensity": 0.55
+      },
+      "sfx": [
+        {
+          "name": "slam",
+          "at": 0.65,
+          "volume": 0.45
+        }
+      ]
+    }
+  ]
+}
