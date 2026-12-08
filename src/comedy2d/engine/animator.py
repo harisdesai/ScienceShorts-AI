@@ -14,7 +14,10 @@ class MotionPose:
     angle_deg: float
     mouth_open: float
     limbs: tuple[float, float, float, float] = (0., 0., 0., 0.)
+    gesture: tuple[str, float, float] | None = None
 
+
+GESTURES = ("facepalm", "point", "scratch_head")
 
 def motion_offset(action: str, progress: float, intensity: float):
     """Return normalized dx/dy, squash deltas and rotation in degrees.
@@ -29,7 +32,8 @@ def motion_offset(action: str, progress: float, intensity: float):
     p, a = progress, intensity
     e = math.sin(math.pi*p)
     wave = lambda cycles: math.sin(2*math.pi*cycles*p)*e
-    if action == 'idle': values = (0, -.008*e, .025*wave(2), -.025*wave(2), 0)
+    if action in GESTURES: values = (0, 0, 0, 0, 0)
+    elif action == 'idle': values = (0, -.008*e, .025*wave(2), -.025*wave(2), 0)
     elif action in ('run', 'chase'): values = (.20*e, -.035*abs(wave(4)), .07*wave(4), -.07*wave(4), -12*e)
     elif action == 'jump': values = (0, -.20*e, -.10*e, .15*e, 8*wave(1))
     elif action == 'fall': values = (.05*e, .10*e, .12*e, -.18*e, 75*e)
@@ -65,10 +69,13 @@ def evaluate_poses(beat: BeatSpec, progress: float, *, mouth_open: float = 0.0) 
     for actor in beat.actors:
         dx = dy = sx = sy = angle = 0.
         limbs = [0.]*4
+        gesture = None
         for action in beat.actions:
             if action.character != actor.character or not action.start <= progress <= action.end:
                 continue
             local = (progress-action.start)/(action.end-action.start)
+            if action.action in GESTURES and 0 < local < 1 and action.intensity > 0:
+                gesture = (action.action, min(1., local*5, (1-local)*5)*action.intensity, local)
             x,y,u,v,r = motion_offset(action.action, local, action.intensity)
             dx += x; dy += y; sx += u; sy += v; angle += r
             limbs = [v+d for v,d in zip(limbs, limb_motion(action.action,local,action.intensity))]
@@ -77,5 +84,5 @@ def evaluate_poses(beat: BeatSpec, progress: float, *, mouth_open: float = 0.0) 
             clamp(actor.x+dx,0,1), clamp(actor.y+dy,0,1), actor.scale,
             (clamp(1+sx,.5,1.5),clamp(1+sy,.5,1.5)), angle,
             mouth_open if actor.character == beat.dialogue.speaker else 0.,
-            tuple(clamp(v,-100,100) for v in limbs)))
+            tuple(clamp(v,-100,100) for v in limbs), gesture))
     return tuple(result)

@@ -10,7 +10,7 @@ SPEAKERS = (*CHARACTERS, 'System')
 BACKGROUNDS = ('computer_room', 'park_day', 'park_dark', 'dino_era', 'cyber_3000', 'bedroom')
 PROPS = ('computer', 'error_popup', 'time_machine', 'portal', 'sun_breaker', 'ice_block', 'penguin', 'phone_sun', 'ring_light', 'closet_lock', 'bunny_ears')
 EXPRESSIONS = ('smug_ram', 'deadpan', 'flex', 'startup', 'panic', 'zero_files', 'scary', 'terrified')
-ACTIONS = ('idle', 'run', 'jump', 'fall', 'shiver', 'bounce', 'recoil', 'chase', 'sleep', 'talk')
+ACTIONS = ('idle', 'run', 'jump', 'fall', 'shiver', 'bounce', 'recoil', 'chase', 'sleep', 'talk', 'facepalm', 'point', 'scratch_head')
 CAMERAS = ('wide', 'closeup', 'two_shot', 'zoom', 'shake', 'flash')
 SFX = ('ding', 'thud', 'warp', 'roar', 'laser', 'clunk', 'crash', 'ice', 'snap', 'drone', 'boing', 'slam', 'glitch', 'alarm')
 PROP_STATES = {
@@ -176,6 +176,7 @@ def validate_episode(payload: dict[str, Any]) -> Comedy2DEpisode:
             if (a['expression'] in ('scary', 'terrified')) != (a['character'] == 'Demon'): fail(path, 'expression incompatible with character')
         for j, a in enumerate(b['actions']):
             if a['character'] not in actors or a['start'] >= a['end']: fail(path, 'invalid action actor or interval')
+            if a['character'] == 'Demon' and a['action'] in ('facepalm', 'point', 'scratch_head'): fail(path, 'gesture requires Bro or Dude')
             for prev in b['actions'][:j]:
                 # Talk and shiver are additive layers; other actions own the base pose.
                 layer = lambda x: x if x in ('talk', 'shiver') else 'base'

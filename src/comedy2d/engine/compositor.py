@@ -66,7 +66,7 @@ class FrameCompositor:
             face = evaluate_face(p, poses, beat.dialogue.speaker, seconds, t, targets)
             draw_character(surface, character=p.character, x=p.x*1080, y=p.y*1920,
                            scale=p.scale, expression=p.expression, squash=p.squash,
-                           angle_deg=p.angle_deg, mouth_open=p.mouth_open, t=seconds, limbs=p.limbs, targets=targets, face=face)
+                           angle_deg=p.angle_deg, mouth_open=p.mouth_open, t=seconds, limbs=p.limbs, targets=targets, face=face, gesture=p.gesture)
         for p in props:
             if p.attached_to: prop(p)
         line = self.timeline.lines[timing.beat_index]

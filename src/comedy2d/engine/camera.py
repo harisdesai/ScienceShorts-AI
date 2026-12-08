@@ -32,6 +32,7 @@ def evaluate_camera(spec: CameraSpec, poses: tuple[MotionPose, ...], progress: f
     selected = [by_name[n] for n in spec.targets] if spec.targets else list(poses)
     x,y,z = width/2,height/2,1.
     a=spec.intensity
+    framing_bounds = None
     if selected and spec.mode != 'wide':
         bounds=[]
         for p in selected:
@@ -50,8 +51,9 @@ def evaluate_camera(spec: CameraSpec, poses: tuple[MotionPose, ...], progress: f
         l=min(v[0] for v in bounds); r=max(v[0] for v in bounds)
         t=min(v[1] for v in bounds); b=max(v[1] for v in bounds)
         fit=max(1.,min(width/max(1.,(r-l)*1.18),height/max(1.,(b-t)*1.18),2.6))
-        strength=a if spec.mode in ('closeup','two_shot') else a*math.sin(math.pi*progress) if spec.mode=='zoom' else 0.
+        strength=(.45+.55*a) if spec.mode in ('closeup','two_shot') else a*math.sin(math.pi*progress) if spec.mode=='zoom' else 0.
         z=1+(fit-1)*strength
+        framing_bounds = (l, r, t, b)
         x=(l+r)/2; y=(t+b)/2 + height*.06/z
     if spec.mode=='shake':
         envelope=math.sin(math.pi*progress)
@@ -59,6 +61,18 @@ def evaluate_camera(spec: CameraSpec, poses: tuple[MotionPose, ...], progress: f
         x=width/2+18*a*envelope*math.sin(2*math.pi*9*progress)
         y=height/2+12*a*envelope*math.cos(2*math.pi*11*progress)
     hx,hy=width/(2*z),height/(2*z)
+    if framing_bounds is not None and z > 1:
+        l,r,t,b = framing_bounds
+        # Keep all on-canvas target bounds inside the viewport. Off-canvas
+        # artwork cannot be recovered by cropping the composed surface.
+        def safe_center(center, low, high, half, extent):
+            lower = max(half, min(extent, high) - half)
+            upper = min(extent-half, max(0., low) + half)
+            if lower <= upper:
+                return max(lower, min(upper, center))
+            return center
+        x = safe_center(x,l,r,hx,width)
+        y = safe_center(y,t,b,hy,height)
     x=max(hx,min(width-hx,x)); y=max(hy,min(height-hy,y))
     flash=a*max(0.,1-abs(progress-.15)/.15) if spec.mode=='flash' else 0.
     return CameraFrame(x,y,z,flash)

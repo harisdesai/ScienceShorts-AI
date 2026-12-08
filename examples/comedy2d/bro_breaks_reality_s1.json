@@ -1,0 +1,1296 @@
+{
+  "version": 1,
+  "series_id": "bro_breaks_reality_s1",
+  "title": "Bro Breaks Reality - Season 1",
+  "episodes": [
+    {
+      "number": 1,
+      "continuity": "Bro gains reality administrator access and discovers the sun switch.",
+      "episode": {
+        "title": "The Illegal Download",
+        "beats": [
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Bro, I downloaded administrator access to the entire universe!"
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "bounce",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "pc",
+                "kind": "computer",
+                "state": "downloading",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "ding",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "From where? Please tell me it was not that free RAM website."
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "talk",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "pc",
+                "kind": "computer",
+                "state": "downloading",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": []
+          },
+          {
+            "dialogue": {
+              "speaker": "System",
+              "text": "Installation complete. Reality permissions granted. Common sense not found."
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "startup",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "talk",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "pc",
+                "kind": "computer",
+                "state": "zero_files",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "flash",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "glitch",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Watch this. I can uninstall Monday!"
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "jump",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "pc",
+                "kind": "computer",
+                "state": "cleaning",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": []
+          },
+          {
+            "dialogue": {
+              "speaker": "System",
+              "text": "Monday deleted. Today is now double Tuesday."
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "talk",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "pc",
+                "kind": "computer",
+                "state": "zero_files",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "ding",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "You just gave us two days of homework in one day!"
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "recoil",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "pc",
+                "kind": "computer",
+                "state": "zero_files",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": []
+          },
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Forget homework. Look, the sun has a power switch!"
+            },
+            "background": "park_day",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "bounce",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "switch",
+                "kind": "sun_breaker",
+                "state": "on",
+                "x": 0.5,
+                "y": 0.51,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "ding",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "number": 2,
+      "continuity": "Bro uses the switch from episode one, breaks it and proposes a factory reset.",
+      "episode": {
+        "title": "Who Turned Off the Sun?",
+        "beats": [
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Free electricity hack. Turn off the sun when nobody needs it!"
+            },
+            "background": "park_day",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "talk",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "switch",
+                "kind": "sun_breaker",
+                "state": "on",
+                "x": 0.5,
+                "y": 0.51,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": []
+          },
+          {
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "Everybody needs it! Bro, step away from that switch!"
+            },
+            "background": "park_day",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "recoil",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "switch",
+                "kind": "sun_breaker",
+                "state": "on",
+                "x": 0.5,
+                "y": 0.51,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": []
+          },
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "One tiny click. What could possibly go wrong?"
+            },
+            "background": "park_day",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "talk",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "switch",
+                "kind": "sun_breaker",
+                "state": "on",
+                "x": 0.5,
+                "y": 0.51,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [
+              {
+                "prop_id": "switch",
+                "state": "off",
+                "at": 0.8
+              }
+            ],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "clunk",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ],
+            "contacts": [
+              {
+                "character": "Bro",
+                "prop_id": "switch",
+                "hand": "right",
+                "anchor": "handle",
+                "start": 0.2,
+                "end": 0.85
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "My teeth are making a drum solo!"
+            },
+            "background": "park_dark",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "shiver",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "switch",
+                "kind": "sun_breaker",
+                "state": "off",
+                "x": 0.5,
+                "y": 0.51,
+                "scale": 0.8,
+                "attached_to": ""
+              },
+              {
+                "id": "ice",
+                "kind": "ice_block",
+                "state": "visible",
+                "x": 0.73,
+                "y": 0.58,
+                "scale": 0.7,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "ice",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Look, a penguin! We just unlocked free wildlife!"
+            },
+            "background": "park_dark",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "bounce",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "switch",
+                "kind": "sun_breaker",
+                "state": "off",
+                "x": 0.5,
+                "y": 0.51,
+                "scale": 0.8,
+                "attached_to": ""
+              },
+              {
+                "id": "penguin",
+                "kind": "penguin",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.69,
+                "scale": 0.55,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "boing",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "Turn it back on before I become a frozen chicken nugget!"
+            },
+            "background": "park_dark",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "shiver",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "switch",
+                "kind": "sun_breaker",
+                "state": "off",
+                "x": 0.5,
+                "y": 0.51,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": []
+          },
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Bad news. The switch came off. Good news. There is a factory reset button!"
+            },
+            "background": "park_dark",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "talk",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "switch",
+                "kind": "sun_breaker",
+                "state": "broken",
+                "x": 0.5,
+                "y": 0.51,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "shake",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "snap",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "number": 3,
+      "continuity": "Bro resets reality, escapes the prehistoric era and returns to face the homework consequences.",
+      "episode": {
+        "title": "Factory Reset",
+        "beats": [
+          {
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "Reset the sun, Bro. Just the sun. Nothing else."
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "talk",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "pc",
+                "kind": "computer",
+                "state": "idle",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": []
+          },
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Relax. I selected restore original settings. I am basically tech support."
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "bounce",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "pc",
+                "kind": "computer",
+                "state": "cleaning",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": []
+          },
+          {
+            "dialogue": {
+              "speaker": "System",
+              "text": "Restoring original settings. Destination: sixty six million years ago."
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "talk",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "portal",
+                "kind": "portal",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.32,
+                "scale": 0.85,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "flash",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "warp",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "WHY IS THERE A DINOSAUR BEHIND US?"
+            },
+            "background": "dino_era",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "recoil",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "shake",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "roar",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "At least the sun works! Wait. Is that thing running toward us?"
+            },
+            "background": "dino_era",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "run",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "roar",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "OPEN THE PORTAL! I am not becoming a fossil because of you!"
+            },
+            "background": "dino_era",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "run",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "portal",
+                "kind": "portal",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.32,
+                "scale": 0.85,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "warp",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "We are back! See? Perfectly fixed. No more problems."
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "bounce",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "pc",
+                "kind": "computer",
+                "state": "idle",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "ding",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "System",
+              "text": "Welcome back. You have sixty six million years of overdue homework."
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "zero_files",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1.05
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "fall",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "pc",
+                "kind": "computer",
+                "state": "zero_files",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "shake",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "slam",
+                "at": 0.55,
+                "volume": 0.45
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

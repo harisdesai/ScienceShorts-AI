@@ -24,6 +24,7 @@ def _draw_character(
     font_badge: pygame.font.Font,
     limbs=(0.,0.,0.,0.),
     targets=None,
+    gesture=None,
     face=FacePose(),
 ) -> None:
     sx, sy = scale * squash[0], scale * squash[1]
@@ -82,12 +83,22 @@ def _draw_character(
         arm_l = (x - int(96 * sx), arm_y + int((72 + wave * 0.4) * sy))
         arm_r = (x + int(96 * sx), arm_y + int((72 - wave * 0.4) * sy))
 
+    foreground = []
     for ax_sign, end_pt in ((-1, arm_l), (1, arm_r)):
         offset = limbs[0 if ax_sign == -1 else 1]
         end_pt = (end_pt[0], end_pt[1]+int(offset*sy))
         shoulder = (x + ax_sign * int(44*sx), arm_y)
         elbow = ((shoulder[0]+end_pt[0])//2 + ax_sign*int(20*sx), (shoulder[1]+end_pt[1])//2+int(18*sy))
         target = (targets or {}).get('left' if ax_sign == -1 else 'right')
+        if gesture and ax_sign == 1 and not target:
+            name, weight, progress = gesture
+            if name == "facepalm": desired = (x+18*sx, head_cy-35*sy)
+            elif name == "scratch_head": desired = (x+105*sx, head_cy-45*sy+12*sy*math.sin(progress*math.pi*12))
+            else: desired = (x+215*sx, arm_y-20*sy)
+            end_pt = tuple(round(a*(1-weight)+b*weight) for a,b in zip(end_pt,desired))
+            elbow = ((shoulder[0]+end_pt[0])//2+int(20*sx),(shoulder[1]+end_pt[1])//2+int(18*sy))
+            foreground.append((shoulder,elbow,end_pt,name,weight))
+            continue
         if target:
             u,v,w = target
             desired = (end_pt[0]*(1-w)+(x+u)*w,end_pt[1]*(1-w)+(y+v)*w)
@@ -161,20 +172,30 @@ def _draw_character(
         tilt = (-16 if expression == "panic" else (10 if expression == "deadpan" else -6)) * side
         pygame.draw.line(surf, OUTLINE, (bx - 26, brow_y - tilt), (bx + 26, brow_y + tilt), max(5, int(9 * sx)))
 
-    # Mouth
-    if kind == "Bro" and expression == "zero_files":
-        return
-    mouth_y = head_cy + int(48 * sy)
-    if mouth_open > 0.12 or expression == "panic":
-        mh = int((22 + mouth_open * 44 + (28 if expression == "panic" else 0)) * sy)
-        mw = int((44 + mouth_open * 20) * sx)
-        mrect = pygame.Rect(head_cx - mw // 2, mouth_y - mh // 2, mw, mh)
-        pygame.draw.ellipse(surf, (195, 42, 68), mrect)
-        pygame.draw.ellipse(surf, OUTLINE, mrect, max(4, int(6 * sx)))
-    elif expression == "smug_ram":
-        pygame.draw.arc(surf, OUTLINE, (head_cx - 38, mouth_y - 20, 76, 38), math.pi, 2 * math.pi, max(5, int(8 * sx)))
-    else:
-        pygame.draw.line(surf, OUTLINE, (head_cx - 32, mouth_y), (head_cx + 32, mouth_y), max(5, int(8 * sx)))
+    if not (kind == "Bro" and expression == "zero_files"):
+        # Mouth
+        mouth_y = head_cy + int(48 * sy)
+        if mouth_open > 0.12 or expression == "panic":
+            mh = int((22 + mouth_open * 44 + (28 if expression == "panic" else 0)) * sy)
+            mw = int((44 + mouth_open * 20) * sx)
+            mrect = pygame.Rect(head_cx - mw // 2, mouth_y - mh // 2, mw, mh)
+            pygame.draw.ellipse(surf, (195, 42, 68), mrect)
+            pygame.draw.ellipse(surf, OUTLINE, mrect, max(4, int(6 * sx)))
+        elif expression == "smug_ram":
+            pygame.draw.arc(surf, OUTLINE, (head_cx - 38, mouth_y - 20, 76, 38), math.pi, 2 * math.pi, max(5, int(8 * sx)))
+        else:
+            pygame.draw.line(surf, OUTLINE, (head_cx - 32, mouth_y), (head_cx + 32, mouth_y), max(5, int(8 * sx)))
+
+    for shoulder, elbow, hand, name, weight in foreground:
+        pygame.draw.lines(surf, shirt_shadow, False, (shoulder,elbow,hand), lw+8)
+        pygame.draw.lines(surf, OUTLINE, False, (shoulder,elbow,hand), lw)
+        hr = max(12,int(22*sx))
+        pygame.draw.circle(surf, skin_color, hand, hr)
+        pygame.draw.circle(surf, OUTLINE, hand, hr, max(4,int(6*sx)))
+        if name == "point":
+            tip = (hand[0]+round(42*sx*weight),hand[1])
+            pygame.draw.line(surf, OUTLINE, hand, tip, max(6,int(18*sx)))
+            pygame.draw.line(surf, skin_color, hand, tip, max(3,int(10*sx)))
 
 def _draw_demon(
     surf: pygame.Surface,
@@ -270,7 +291,7 @@ def _draw_demon(
 
 CHARACTER_REGISTRY = MappingProxyType({"Bro": _draw_character, "Dude": _draw_character, "Demon": _draw_demon})
 
-def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle_deg=0.0, expression="deadpan", mouth_open=0.0, t=0.0, bunny_ears=False, font_badge=None, limbs=(0.,0.,0.,0.), targets=None, face=FacePose()):
+def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle_deg=0.0, expression="deadpan", mouth_open=0.0, t=0.0, bunny_ears=False, font_badge=None, limbs=(0.,0.,0.,0.), targets=None, face=FacePose(), gesture=None):
     """Draw at a pixel anchor; preserve the original artwork's anchor convention.
 
     Demon squash is applied to its sprite; human squash uses original geometry.
@@ -296,7 +317,7 @@ def draw_character(dest, *, character, x, y, scale=1.0, squash=(1.0, 1.0), angle
         if font_badge is None:
             if not pygame.font.get_init(): pygame.font.init()
             font_badge = pygame.font.Font(None, max(12,round(44*scale)))
-        _draw_character(sprite,kind=character,x=radius,y=radius,scale=scale,squash=squash,expression=expression,mouth_open=mouth_open,t=t,font_badge=font_badge,limbs=limbs,targets=targets,face=face)
+        _draw_character(sprite,kind=character,x=radius,y=radius,scale=scale,squash=squash,expression=expression,mouth_open=mouth_open,t=t,font_badge=font_badge,limbs=limbs,targets=targets,face=face,gesture=gesture)
     if angle_deg: sprite = pygame.transform.rotate(sprite,angle_deg)
     rect = sprite.get_rect(center=(round(x),round(y)))
     return dest.blit(sprite,rect)
