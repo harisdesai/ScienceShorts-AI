@@ -1,0 +1,442 @@
+{
+  "version": 1,
+  "series_id": "import_smoke",
+  "title": "Importer smoke test",
+  "episodes": [
+    {
+      "number": 1,
+      "continuity": "Existing Time Machine episode reused only to test package compatibility.",
+      "episode": {
+        "title": "Bro Bought a $1 Time Machine",
+        "beats": [
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "I bought a time machine for one dollar!"
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "flex",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "talk",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "machine",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": []
+          },
+          {
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "Bro, that's a toaster taped to a cardboard box. It doesn't even have batteries!"
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "recoil",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "machine",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": []
+          },
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Watch this! I paid extra for express time travel. Next stop, the future!"
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "flex",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "jump",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "machine",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              },
+              {
+                "id": "portal",
+                "kind": "portal",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.22,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "zoom",
+              "targets": [
+                "Bro"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "warp",
+                "at": 0.65,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Wait... why is there a giant dinosaur?!"
+            },
+            "background": "dino_era",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "flex",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "shiver",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "machine",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              },
+              {
+                "id": "portal",
+                "kind": "portal",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.22,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "wide",
+              "targets": [
+                "Bro"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "roar",
+                "at": 0.65,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "Hit reverse! Why are we in three thousand?!"
+            },
+            "background": "cyber_3000",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "recoil",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "machine",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              },
+              {
+                "id": "portal",
+                "kind": "portal",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.22,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "wide",
+              "targets": [
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "warp",
+                "at": 0.65,
+                "volume": 0.45
+              }
+            ]
+          },
+          {
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "Bro, where did we land now?!"
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "shiver",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "machine",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.34,
+                "scale": 0.8,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": []
+          },
+          {
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "I went back five minutes... and bought two!"
+            },
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "flex",
+                "x": 0.3,
+                "y": 0.61,
+                "scale": 1.05
+              },
+              {
+                "character": "Dude",
+                "expression": "panic",
+                "x": 0.73,
+                "y": 0.61,
+                "scale": 1
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "bounce",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.7
+              }
+            ],
+            "props": [
+              {
+                "id": "machine",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.28,
+                "y": 0.34,
+                "scale": 0.65,
+                "attached_to": ""
+              },
+              {
+                "id": "machine2",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.72,
+                "y": 0.34,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.55
+            },
+            "sfx": [
+              {
+                "name": "ding",
+                "at": 0.65,
+                "volume": 0.45
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
