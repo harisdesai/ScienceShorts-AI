@@ -49,7 +49,7 @@ EPISODE_JSON_SCHEMA = obj(
         silent_duration_sec=num(.2, 5),
         smooth_motion=num(0, 1),
         background=enum(BACKGROUNDS),
-        actors=arr(obj(character=enum(CHARACTERS), expression=enum(EXPRESSIONS), x=num(0, 1), y=num(0, 1), scale=num(.25, 2)), 1, 3),
+        actors=arr(obj(character=enum(CHARACTERS), expression=enum(EXPRESSIONS), x=num(0, 1), y=num(0, 1), scale=num(.25, 2), end_x=num(0,1), end_y=num(0,1), angle=num(-90,90), end_angle=num(-90,90)), 1, 3),
         actions=arr(obj(character=enum(CHARACTERS), action=enum(ACTIONS), start=num(0, 1), end=num(0, 1), intensity=num(0, 1)), 0, 12),
         props=arr(obj(id=string(32), kind=enum(PROPS), state=enum(sorted({s for states in PROP_STATES.values() for s in states})), x=num(0, 1), y=num(0, 1), scale=num(.1, 2), attached_to=enum(('', *CHARACTERS))), 0, 10),
         prop_changes=arr(obj(prop_id=string(32), state=enum(sorted({s for states in PROP_STATES.values() for s in states})), at=num(0, 1)), 0, 12),
@@ -62,6 +62,9 @@ EPISODE_JSON_SCHEMA = obj(
 for optional in ("contacts", "dialogue", "silent_duration_sec", "smooth_motion"):
     EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["required"].remove(optional)
 EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["properties"]["contacts"]["items"]["required"].remove("anchor")
+
+for field in ("end_x", "end_y", "angle", "end_angle"):
+    EPISODE_JSON_SCHEMA["properties"]["beats"]["items"]["properties"]["actors"]["items"]["required"].remove(field)
 
 _CODE = re.compile(r'```|\b(?:exec|eval|__import__|compile)\s*\(|\b(?:os|subprocess|bpy)\s*\.', re.I)
 _ID = re.compile(r'[a-zA-Z][a-zA-Z0-9_]{0,31}\Z')
@@ -101,6 +104,10 @@ class ActorPose:
     x: float
     y: float
     scale: float
+    end_x: float | None = None
+    end_y: float | None = None
+    angle: float = 0.
+    end_angle: float | None = None
 
 @dataclass(frozen=True)
 class ActionSpec:

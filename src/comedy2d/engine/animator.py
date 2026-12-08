@@ -92,9 +92,13 @@ def evaluate_poses(beat: BeatSpec, progress: float, *, mouth_open: float = 0.0) 
             dx += x; dy += y; sx += u; sy += v; angle += r
             limbs = [v+d for v,d in zip(limbs, limb_motion(action.action,local,action.intensity))]
         clamp = lambda v,lo,hi: max(lo,min(hi,v))
+        q = progress*progress*(3-2*progress)
+        base_x = actor.x + q*((actor.end_x if actor.end_x is not None else actor.x)-actor.x)
+        base_y = actor.y + q*((actor.end_y if actor.end_y is not None else actor.y)-actor.y)
+        base_angle = actor.angle + q*((actor.end_angle if actor.end_angle is not None else actor.angle)-actor.angle)
         result.append(MotionPose(actor.character, actor.expression,
-            clamp(actor.x+dx,0,1), clamp(actor.y+dy,0,1), actor.scale,
-            (clamp(1+sx,.5,1.5),clamp(1+sy,.5,1.5)), angle,
+            clamp(base_x+dx,0,1), clamp(base_y+dy,0,1), actor.scale,
+            (clamp(1+sx,.5,1.5),clamp(1+sy,.5,1.5)), angle+base_angle,
             mouth_open if actor.character == beat.dialogue.speaker else 0.,
             tuple(clamp(v,-100,100) for v in limbs), gesture))
     return tuple(result)
