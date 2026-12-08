@@ -1,0 +1,2127 @@
+{
+  "version": 1,
+  "series_id": "bro_exe_reality_s1",
+  "title": "Bro.exe - Reality Has Stopped Working",
+  "episodes": [
+    {
+      "number": 1,
+      "continuity": "Bro downloads a reality admin tool and receives a universe-sized debt.",
+      "episode": {
+        "title": "Unlimited Money Glitch",
+        "beats": [
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "computer",
+                "kind": "computer",
+                "state": "downloading",
+                "x": 0.51,
+                "y": 0.37,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "victory_dance",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "I just downloaded infinite money. Quit your job."
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "computer",
+                "kind": "computer",
+                "state": "downloading",
+                "x": 0.51,
+                "y": 0.37,
+                "scale": 0.65,
+                "attached_to": ""
+              },
+              {
+                "id": "error_popup",
+                "kind": "error_popup",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.28,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "point",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "Why does the download say infinite debt?"
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "error_popup",
+                "kind": "error_popup",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.28,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "alarm",
+                "at": 0.15,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [
+              {
+                "kind": "shock",
+                "at": 0.2,
+                "duration": 0.2,
+                "strength": 0.65
+              }
+            ],
+            "dialogue": {
+              "speaker": "System",
+              "text": "Congratulations. You owe the universe nine trillion dollars."
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95,
+                "end_x": 0.23,
+                "end_angle": 70
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "stumble",
+                "start": 0,
+                "end": 0.5,
+                "intensity": 0.85
+              },
+              {
+                "character": "Bro",
+                "action": "fall",
+                "start": 0.5,
+                "end": 1,
+                "intensity": 0.85
+              },
+              {
+                "character": "Dude",
+                "action": "recoil",
+                "start": 0.55,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "crash",
+                "at": 0.85,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "silent_duration_sec": 1.5
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.23,
+                "y": 0.65,
+                "scale": 0.95,
+                "angle": 70
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Bro"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Can I pay in exposure?"
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "error_popup",
+                "kind": "error_popup",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.28,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "ding",
+                "at": 0.7,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "System",
+              "text": "Collateral accepted. Your sun is now for sale."
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "facepalm",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "You put the SUN on a payment plan?"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "number": 2,
+      "continuity": "Bro sells daylight and tries to substitute a phone flashlight.",
+      "episode": {
+        "title": "Bro Sells the Sun",
+        "beats": [
+          {
+            "background": "park_day",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "sun_breaker",
+                "kind": "sun_breaker",
+                "state": "on",
+                "x": 0.5,
+                "y": 0.39,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "point",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Who wants premium daylight? Only five dollars a minute!"
+            }
+          },
+          {
+            "background": "park_day",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "sun_breaker",
+                "kind": "sun_breaker",
+                "state": "on",
+                "x": 0.5,
+                "y": 0.39,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "Bro. The sun is not a subscription."
+            }
+          },
+          {
+            "background": "park_day",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "sun_breaker",
+                "kind": "sun_breaker",
+                "state": "on",
+                "x": 0.5,
+                "y": 0.39,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [],
+            "prop_changes": [
+              {
+                "prop_id": "sun_breaker",
+                "state": "off",
+                "at": 0.65
+              }
+            ],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "clunk",
+                "at": 0.65,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "System",
+              "text": "Free trial expired."
+            }
+          },
+          {
+            "background": "park_dark",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "penguin",
+                "kind": "penguin",
+                "state": "visible",
+                "x": 0.52,
+                "y": 0.66,
+                "scale": 0.6,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "shiver",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              },
+              {
+                "character": "Dude",
+                "action": "shiver",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "ice",
+                "at": 0.2,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "silent_duration_sec": 1.6
+          },
+          {
+            "background": "park_dark",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "phone_sun",
+                "kind": "phone_sun",
+                "state": "visible",
+                "x": 0.43,
+                "y": 0.6,
+                "scale": 0.5,
+                "attached_to": "",
+                "carrier": "Bro",
+                "pickup_at": 0.1,
+                "release_at": 0.85,
+                "floor_y": 0.76
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "point",
+                "start": 0,
+                "end": 0.1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Relax. I have a backup sun."
+            }
+          },
+          {
+            "background": "park_dark",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "phone_sun",
+                "kind": "phone_sun",
+                "state": "visible",
+                "x": 0.43,
+                "y": 0.6,
+                "scale": 0.5,
+                "attached_to": ""
+              }
+            ],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "alarm",
+                "at": 0.15,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "System",
+              "text": "Battery one percent."
+            }
+          },
+          {
+            "background": "park_dark",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "facepalm",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "We are being held hostage by a charger."
+            }
+          },
+          {
+            "background": "park_dark",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "time_machine",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.48,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "warp",
+                "at": 0.8,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Fine. I will go back in time before electricity."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "number": 3,
+      "continuity": "Bro travels to the prehistoric era and then the future, where his debt has compounded.",
+      "episode": {
+        "title": "The One-Dollar Time Machine",
+        "beats": [
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "time_machine",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.48,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "point",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "I bought a time machine for one dollar."
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "time_machine",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.48,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "That is a toaster with confidence."
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "time_machine",
+                "kind": "time_machine",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.48,
+                "scale": 0.65,
+                "attached_to": ""
+              },
+              {
+                "id": "portal",
+                "kind": "portal",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.35,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "jump",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              },
+              {
+                "character": "Dude",
+                "action": "recoil",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "warp",
+                "at": 0.4,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [
+              {
+                "kind": "impact_frame",
+                "at": 0.5,
+                "duration": 0.2,
+                "strength": 0.65
+              }
+            ],
+            "silent_duration_sec": 1.1
+          },
+          {
+            "background": "dino_era",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "victory_dance",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Perfect. No banks. No debt."
+            }
+          },
+          {
+            "background": "dino_era",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "run",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              },
+              {
+                "character": "Dude",
+                "action": "run",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "roar",
+                "at": 0.1,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [
+              {
+                "kind": "shock",
+                "at": 0.15,
+                "duration": 0.2,
+                "strength": 0.65
+              }
+            ],
+            "silent_duration_sec": 1.5
+          },
+          {
+            "background": "dino_era",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "portal",
+                "kind": "portal",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.35,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "point",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "warp",
+                "at": 0.85,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "Future! Go to the future!"
+            }
+          },
+          {
+            "background": "cyber_3000",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "error_popup",
+                "kind": "error_popup",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.28,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "alarm",
+                "at": 0.4,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "System",
+              "text": "Welcome to the year three thousand. Your interest has compounded."
+            }
+          },
+          {
+            "background": "cyber_3000",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "scratch_head",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Bro"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Can I go back to being unemployed?"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "number": 4,
+      "continuity": "The Demon reveals he owns the reality admin tool and offers Bro a reset.",
+      "episode": {
+        "title": "My Sleep Demon Is My Landlord",
+        "beats": [
+          {
+            "background": "bedroom",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Demon",
+                "expression": "scary",
+                "x": 0.72,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Demon"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "drone",
+                "at": 0.2,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Even my nightmares have started charging rent."
+            }
+          },
+          {
+            "background": "bedroom",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Demon",
+                "expression": "scary",
+                "x": 0.72,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Demon"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Demon",
+              "text": "I own this universe. You downloaded the landlord edition."
+            }
+          },
+          {
+            "background": "bedroom",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Demon",
+                "expression": "scary",
+                "x": 0.72,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "point",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Demon"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Great. Can I sublet my nightmares?"
+            }
+          },
+          {
+            "background": "bedroom",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "flex",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Demon",
+                "expression": "terrified",
+                "x": 0.72,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "ring_light",
+                "kind": "ring_light",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.38,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "victory_dance",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              },
+              {
+                "character": "Demon",
+                "action": "recoil",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Demon"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "boing",
+                "at": 0.3,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [
+              {
+                "kind": "spotlight",
+                "at": 0.1,
+                "duration": 0.6,
+                "strength": 0.65
+              }
+            ],
+            "silent_duration_sec": 1.5
+          },
+          {
+            "background": "bedroom",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "flex",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Demon",
+                "expression": "terrified",
+                "x": 0.72,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "ring_light",
+                "kind": "ring_light",
+                "state": "visible",
+                "x": 0.5,
+                "y": 0.38,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Demon"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Welcome to my sleep demon livestream. Rent is due, chat!"
+            }
+          },
+          {
+            "background": "bedroom",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Demon",
+                "expression": "terrified",
+                "x": 0.72,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Demon"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Demon",
+              "text": "Please. Just factory reset the universe."
+            }
+          },
+          {
+            "background": "bedroom",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Demon",
+                "expression": "terrified",
+                "x": 0.72,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Bro"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Finally. A business model that works."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "number": 5,
+      "continuity": "The reset restores daylight and clears the debt, but Bro immediately repeats his mistake.",
+      "episode": {
+        "title": "Reality Factory Reset",
+        "beats": [
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "computer",
+                "kind": "computer",
+                "state": "cleaning",
+                "x": 0.51,
+                "y": 0.37,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "point",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "One button. All our problems disappear."
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "computer",
+                "kind": "computer",
+                "state": "cleaning",
+                "x": 0.51,
+                "y": 0.37,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "closeup",
+              "targets": [
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "Read the terms and conditions."
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "computer",
+                "kind": "computer",
+                "state": "cleaning",
+                "x": 0.51,
+                "y": 0.37,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "point",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "clunk",
+                "at": 0.8,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "I am not reading a whole sentence."
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "computer",
+                "kind": "computer",
+                "state": "cleaning",
+                "x": 0.51,
+                "y": 0.37,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "glitch",
+                "at": 0.4,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "System",
+              "text": "Deleting unnecessary files."
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "panic",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "computer",
+                "kind": "computer",
+                "state": "zero_files",
+                "x": 0.51,
+                "y": 0.37,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "recoil",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              },
+              {
+                "character": "Dude",
+                "action": "recoil",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "warp",
+                "at": 0.5,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [
+              {
+                "kind": "impact_frame",
+                "at": 0.5,
+                "duration": 0.15,
+                "strength": 0.65
+              },
+              {
+                "kind": "shock",
+                "at": 0.6,
+                "duration": 0.4,
+                "strength": 0.65
+              }
+            ],
+            "silent_duration_sec": 1.5
+          },
+          {
+            "background": "park_day",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "ding",
+                "at": 0.6,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "System",
+              "text": "Debt cleared. Daylight restored."
+            }
+          },
+          {
+            "background": "park_day",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "facepalm",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Dude",
+              "text": "We are free. Please never download anything again."
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "computer",
+                "kind": "computer",
+                "state": "downloading",
+                "x": 0.51,
+                "y": 0.37,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Bro",
+                "action": "victory_dance",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [],
+            "smooth_motion": 1,
+            "punchline_effects": [],
+            "dialogue": {
+              "speaker": "Bro",
+              "text": "Bro. I found a free unlimited money glitch."
+            }
+          },
+          {
+            "background": "computer_room",
+            "actors": [
+              {
+                "character": "Bro",
+                "expression": "smug_ram",
+                "x": 0.3,
+                "y": 0.65,
+                "scale": 0.95
+              },
+              {
+                "character": "Dude",
+                "expression": "deadpan",
+                "x": 0.73,
+                "y": 0.65,
+                "scale": 0.95
+              }
+            ],
+            "props": [
+              {
+                "id": "computer",
+                "kind": "computer",
+                "state": "downloading",
+                "x": 0.51,
+                "y": 0.37,
+                "scale": 0.65,
+                "attached_to": ""
+              }
+            ],
+            "actions": [
+              {
+                "character": "Dude",
+                "action": "facepalm",
+                "start": 0,
+                "end": 1,
+                "intensity": 0.85
+              }
+            ],
+            "prop_changes": [],
+            "camera": {
+              "mode": "two_shot",
+              "targets": [
+                "Bro",
+                "Dude"
+              ],
+              "intensity": 0.45
+            },
+            "sfx": [
+              {
+                "name": "slam",
+                "at": 0.4,
+                "volume": 0.65
+              }
+            ],
+            "smooth_motion": 1,
+            "punchline_effects": [
+              {
+                "kind": "freeze",
+                "at": 0.4,
+                "duration": 0.55,
+                "strength": 0.65
+              }
+            ],
+            "silent_duration_sec": 1.1
+          }
+        ]
+      }
+    }
+  ]
+}
